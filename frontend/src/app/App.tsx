@@ -245,7 +245,7 @@ export default function App() {
           </div>
         )}
         {(workspace === 'insights' || insights.report) && (
-          <div hidden={workspace !== 'insights'}>
+          <div className="insights-workspace" hidden={workspace !== 'insights'}>
             <Insights
               controller={insights}
               safeText={safeText}

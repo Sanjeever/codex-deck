@@ -336,7 +336,7 @@ export function Insights({
                     />
                     <h3 className="mt-4">{t('insights:results', { count: rows.length })}</h3>
                   </div>
-                  <div className="overflow-y-auto px-2 pb-2">
+                  <div className="insight-results overflow-y-auto px-2 pb-2">
                     {rows.slice(0, limit).map(({ session, value, latest }) => (
                       <button
                         key={session.id}

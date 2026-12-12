@@ -1,3 +1,25 @@
+.insight-results,
+:root:has(.insights-workspace:not([hidden])) {
+  --insight-thumb: color-mix(in oklch, var(--foreground) 24%, transparent);
+
+  @supports selector(::-webkit-scrollbar) {
+    &::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: var(--insight-thumb);
+      border-radius: 6px;
+    }
+    &::-webkit-scrollbar-thumb:hover {
+      background: var(--muted);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--insight-thumb) transparent;
+  }
+}
 .insights {
   font-variant-numeric: tabular-nums;
   font-size: 13px;
