@@ -171,6 +171,7 @@ export function SessionList({
               >
                 <span className="session-item-top">
                   <span className="session-item-project" title={safeText(session.project)}>
+                    {session.subagent && t('sessions:sub') + ' · '}
                     <Highlight
                       text={safeText(projectLabel(session.project, b.list?.projects ?? []))}
                       query={query}
@@ -180,7 +181,12 @@ export function SessionList({
                 </span>
                 <span className="session-item-title">
                   <Highlight
-                    text={safeText(session.title || t('sessions:missingRequest'))}
+                    text={safeText(
+                      session.title ||
+                        (session.subagent
+                          ? (session.codex_id || session.id).slice(-8)
+                          : t('sessions:missingRequest')),
+                    )}
                     query={query}
                   />
                 </span>

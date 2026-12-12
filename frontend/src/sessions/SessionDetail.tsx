@@ -146,7 +146,7 @@ export function SessionDetail({
     setMatchIndex(index);
     b.jump(values[index], focus);
   };
-  const page = b.detail?.session.id === id ? b.detail : null;
+  const page = b.detail?.session.id === id && b.detail.filter === b.filter ? b.detail : null;
   const session = page?.session ?? b.selected;
   const effectiveQuery = findQuery || b.selectedSearch;
   const turns = groupBy(page?.events ?? [], (event) => event.turn);
@@ -211,7 +211,12 @@ export function SessionDetail({
                 {b.collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
               </IconButton>
               <h2 ref={heading} tabIndex={-1}>
-                {safeText(session.title || t('sessions:missingRequest'))}
+                {safeText(
+                  session.title ||
+                    (session.subagent
+                      ? t('sessions:sub') + ' · ' + (session.codex_id || session.id).slice(-8)
+                      : t('sessions:missingRequest')),
+                )}
               </h2>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -237,20 +242,6 @@ export function SessionDetail({
                       {t('sessions:resume')}
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem
-                    disabled={!session.codex_id}
-                    onSelect={() => void copyToClipboard(session.codex_id!, t('sessions:id'))}
-                  >
-                    {t('sessions:copyID')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!session.project}
-                    onSelect={() =>
-                      void copyToClipboard(safeText(session.project), t('sessions:project'))
-                    }
-                  >
-                    {t('sessions:copyDir')}
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <IconButton
@@ -274,6 +265,20 @@ export function SessionDetail({
                     disabled={!page || b.detailLoading}
                   >
                     {t('sessions:copyConversation')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!session.codex_id}
+                    onSelect={() => void copyToClipboard(session.codex_id!, t('sessions:id'))}
+                  >
+                    {t('sessions:copyID')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!session.project}
+                    onSelect={() =>
+                      void copyToClipboard(safeText(session.project), t('sessions:project'))
+                    }
+                  >
+                    {t('sessions:copyDir')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

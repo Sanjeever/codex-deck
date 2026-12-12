@@ -12,7 +12,10 @@ import {
 let requestSequence = Date.now() * 1000;
 export const nextSessionRequest = () => ++requestSequence;
 
-export type DisplayPage = SessionReadPage & { textStarts?: Record<string, number> };
+export type DisplayPage = SessionReadPage & {
+  filter?: string;
+  textStarts?: Record<string, number>;
+};
 
 export function useSessionBrowser(active: boolean) {
   const searchRef = useRef<HTMLInputElement>(null);
@@ -49,6 +52,15 @@ export function useSessionBrowser(active: boolean) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const detailRequest = useRef(0);
+  const pendingFocus = useRef<{ id: string; focus: boolean } | null>(null);
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (!pending || !detail) return;
+    pendingFocus.current = null;
+    const element = document.getElementById(`event-${pending.id}`);
+    if (pending.focus) element?.focus();
+    else element?.scrollIntoView({ block: 'nearest' });
+  }, [detail]);
   const id = selected?.id ?? '';
   const initialEvent = selected?.match_event_id ?? '';
   const initialOffset = selected?.match_text_offset ?? 0;
@@ -118,6 +130,7 @@ export function useSessionBrowser(active: boolean) {
                 }
               : result;
           setListSearch(search);
+          loadedListKey.current = '';
           setList(accumulated);
           cursor = result.next_cursor;
           received += result.sessions.length;
@@ -144,7 +157,11 @@ export function useSessionBrowser(active: boolean) {
       setListLoading(false);
       return;
     }
-    if (loadedListKey.current === listKey) return;
+    if (loadedListKey.current === listKey) {
+      setListLoading(false);
+      setListError('');
+      return;
+    }
     setListLoading(true);
     const timer = setTimeout(startList, search && !content ? 70 : 0);
     return () => {
@@ -171,6 +188,7 @@ export function useSessionBrowser(active: boolean) {
           request_id: request,
         });
         if (request !== detailRequest.current) return;
+        result.filter = filter;
         if (textOffset > 0 && eventID) {
           const offset = Math.max(0, textOffset - 40);
           const text = await backend().ReadSessionText({
@@ -188,6 +206,7 @@ export function useSessionBrowser(active: boolean) {
           result.textStarts = { [eventID]: offset };
         }
         loadedDetailKey.current = detailKey;
+        pendingFocus.current = eventID ? { id: eventID, focus: target?.focus !== false } : null;
         setDetail((previous) =>
           append && previous?.revision === result.revision
             ? {
@@ -197,12 +216,6 @@ export function useSessionBrowser(active: boolean) {
               }
             : result,
         );
-        if (eventID)
-          requestAnimationFrame(() => {
-            const element = document.getElementById(`event-${eventID}`);
-            if (target?.focus === false) element?.scrollIntoView({ block: 'nearest' });
-            else element?.focus();
-          });
       } catch (error) {
         if (request === detailRequest.current) setDetailError(errorText(error));
       } finally {
@@ -221,7 +234,11 @@ export function useSessionBrowser(active: boolean) {
       setDetailLoading(false);
       return;
     }
-    if (loadedDetailKey.current === detailKey) return;
+    if (loadedDetailKey.current === detailKey) {
+      setDetailLoading(false);
+      setDetailError('');
+      return;
+    }
     void loadDetail(
       filter === 'all'
         ? (target?.event_id ?? initialEvent)

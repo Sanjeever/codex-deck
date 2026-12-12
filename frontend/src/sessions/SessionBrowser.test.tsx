@@ -388,6 +388,25 @@ it('空目录、无结果、部分不可读和错误重试不伪造数据或清�
   );
 });
 
+it('清空尚未完成的全文搜索后恢复原列表和加载状态', async () => {
+  api.ListSessions.mockImplementation(async ({ scope, cursor }) => {
+    if (cursor) return new Promise(() => {});
+    if (scope === 'content') return { ...listPage([summary('partial')]), next_cursor: 'more' };
+    return listPage();
+  });
+  render(<Harness />);
+  await flush();
+  const input = screen.getByRole('textbox', { name: '搜索全部会话' });
+  fireEvent.change(input, { target: { value: 'needle' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await flush();
+  expect(screen.getByText('请求 partial')).toBeTruthy();
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await flush();
+  expect(screen.getByText('请求 one')).toBeTruthy();
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
 it('输入期间和快速切换会话时丢弃过期结果', async () => {
   let resolveOldList!: (page: SessionListPage) => void;
   let resolveOldDetail!: (page: SessionReadPage) => void;

@@ -28,7 +28,7 @@ export async function readConversation(
           t('sessions:issueLine', {
             value: issue.file,
             detail: issue.line ? `:${issue.line}` : '',
-            extra: issue.message,
+            extra: issue.message + ((issue.count ?? 0) > 1 ? ' × ' + issue.count : ''),
           }),
         );
     }
