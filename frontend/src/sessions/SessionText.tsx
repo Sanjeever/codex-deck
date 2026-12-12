@@ -32,9 +32,7 @@ export function ReadIssues({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>
-        {t('sessions:issues')} {issues.length} {t('sessions:items')}
-      </summary>
+      <summary>{t('sessions:issues', { count: issues.length })}</summary>
       {open &&
         issues.map((issue, index) => (
           <p key={index}>

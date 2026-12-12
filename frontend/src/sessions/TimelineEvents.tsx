@@ -39,13 +39,9 @@ function ToolGroup({
       <summary>
         <span aria-hidden="true">›</span>
         {t('sessions:tool')}
-        <span>
-          {events.length} {t('sessions:times')}
-        </span>
+        <span>{t('sessions:times', { count: events.length })}</span>
         {failures > 0 && (
-          <span className="session-error">
-            {failures} {t('sessions:failed')}
-          </span>
+          <span className="session-error">{t('sessions:failed', { count: failures })}</span>
         )}
       </summary>
       <div className="session-tool-group-content">{children}</div>
