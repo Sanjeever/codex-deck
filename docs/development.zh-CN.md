@@ -122,5 +122,5 @@ git push origin v1.0.1
 仓库中的测试说明其覆盖的契约；外部服务或真实桌面的结果只适用于相应环境与版本。既有 WebDAV 兼容性经验见使用指南，需要重验时读取对应协议代码和测试，不把历史观察当作服务商永久契约。
 
 - [Wails 文档](https://wails.io/docs/introduction/)
-- [HeroUI 文档](https://heroui.com/en/docs/react/getting-started)
+- [shadcn/ui 的 Vite 配置](https://ui.shadcn.com/docs/installation/vite)
 - [官方 Codex 源码](https://github.com/openai/codex)：认证、文件凭据、后台客户端和重置卡协议的依据。

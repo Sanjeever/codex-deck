@@ -120,5 +120,5 @@ With the certificate configured, CI signs, notarizes and staples the ticket. Oth
 The [v1.0.0 run](https://github.com/Sanjeever/codex-deck/actions/runs/38344875071) records tests, builds and publication for that tag. Check each subsequent Actions run and Release separately. Service behavior and desktop results apply to the tested version and environment. Consult the user guide for WebDAV observations and recheck the implementation and tests when provider behavior changes.
 
 - [Wails documentation](https://wails.io/docs/introduction/)
-- [HeroUI documentation](https://heroui.com/en/docs/react/getting-started)
+- [shadcn/ui for Vite](https://ui.shadcn.com/docs/installation/vite)
 - [Official Codex source](https://github.com/openai/codex) for authentication, file credentials, backend clients and reset credit protocols
