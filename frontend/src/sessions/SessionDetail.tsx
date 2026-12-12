@@ -1,6 +1,8 @@
 import { t } from '../i18n';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button, Dropdown, Input, Spinner, TextField } from '@heroui/react';
+import { ArrowDown, ArrowUp, Ellipsis, Info, Search, X } from 'lucide-react';
+import { IconButton } from '../app/IconButton';
 import { backend, type SessionMatchPage, type SessionSummary } from '../bridge/api';
 import { groupBy, localDate, localTime, projectLabel, ReadIssues } from './SessionText';
 import { TimelineEvents } from './TimelineEvents';
@@ -182,15 +184,13 @@ export function SessionDetail({
               <h2 ref={heading} tabIndex={-1}>
                 {safeText(session.title || t('sessions:missingRequest'))}
               </h2>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={t('sessions:infoTitle')}
+              <IconButton
+                label={t('sessions:infoTitle')}
                 aria-expanded={showInfo}
                 onPress={() => setShowInfo((value) => !value)}
               >
-                {t('sessions:info')}
-              </Button>
+                <Info size={16} />
+              </IconButton>
             </div>
             <div className="session-detail-meta">
               <span title={safeText(session.project)}>
@@ -253,7 +253,7 @@ export function SessionDetail({
                   className="row-menu"
                   isDisabled={copying}
                 >
-                  ···
+                  <Ellipsis size={17} />
                 </Dropdown.Trigger>
                 <Dropdown.Popover>
                   <Dropdown.Menu
@@ -311,18 +311,17 @@ export function SessionDetail({
                   </Dropdown.Menu>
                 </Dropdown.Popover>
               </Dropdown>
-              <Button
+              <IconButton
                 ref={findButton}
-                size="sm"
-                variant="ghost"
+                label={t('sessions:find')}
                 aria-expanded={showFind}
                 onPress={() => {
                   setShowFind((value) => !value);
                   if (showFind) setFindQuery('');
                 }}
               >
-                {t('sessions:find')}
-              </Button>
+                <Search size={16} />
+              </IconButton>
             </div>
           </div>
           {showFind && (
@@ -367,7 +366,7 @@ export function SessionDetail({
                       aria-label={t('sessions:clearFind')}
                       onPress={() => setFindQuery('')}
                     >
-                      ×
+                      <X size={14} />
                     </Button>
                   )}
                 </div>
@@ -389,7 +388,7 @@ export function SessionDetail({
                     isDisabled={finding || !matches?.matches.length}
                     onPress={() => jumpMatch(-1)}
                   >
-                    ↑
+                    <ArrowUp size={15} />
                   </Button>
                   <Button
                     isIconOnly
@@ -399,7 +398,7 @@ export function SessionDetail({
                     isDisabled={finding || (!matches?.matches.length && !matches?.next_cursor)}
                     onPress={() => jumpMatch(1)}
                   >
-                    ↓
+                    <ArrowDown size={15} />
                   </Button>
                 </div>
               )}

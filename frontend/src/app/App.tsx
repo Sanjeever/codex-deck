@@ -2,6 +2,8 @@ import { t } from '../i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Spinner } from '@heroui/react';
+import { Eye, EyeOff, RefreshCw, Settings } from 'lucide-react';
+import { IconButton } from './IconButton';
 import { privateText } from '../accounts/accounts';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { useDeckController } from './useDeckController';
@@ -76,20 +78,19 @@ export default function App() {
           </nav>
         </div>
         <div className="deck-tools">
-          <Button
-            variant="ghost"
-            size="sm"
+          <IconButton
+            label={t('common:privacy')}
+            tooltip={privacy ? t('common:showIdentities') : t('common:hideIdentities')}
             aria-pressed={privacy}
             isDisabled={!!busy || !state}
             onPress={() => state && savePreferences({ ...state.preferences, privacy: !privacy })}
           >
-            {t('common:privacy')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
+            {privacy ? <EyeOff size={17} /> : <Eye size={17} />}
+          </IconButton>
+          <IconButton
             aria-keyshortcuts="Control+r Meta+r"
-            aria-label={
+            tooltip={t('common:refreshShortcut')}
+            label={
               workspace === 'sessions'
                 ? t('common:refreshSessions')
                 : state?.auto_refreshing
@@ -99,26 +100,31 @@ export default function App() {
             isDisabled={workspace === 'sessions' ? sessions.listLoading : !!busy || !state}
             onPress={workspace === 'sessions' ? sessions.refresh : refresh}
           >
-            {workspace === 'accounts' && state?.auto_refreshing && <Spinner size="sm" />}
-            <span title={t('common:refreshShortcut')}>{t('common:refresh')}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={t('common:settings')}
+            {workspace === 'accounts' && state?.auto_refreshing ? (
+              <Spinner size="sm" />
+            ) : (
+              <RefreshCw size={16} />
+            )}
+          </IconButton>
+          <IconButton
+            label={t('common:settings')}
+            tooltip={
+              state?.update.version ? t('common:updateAvailable') : t('common:settingsShortcut')
+            }
+            className="relative"
             aria-keyshortcuts="Control+, Meta+,"
             isDisabled={!!busy || !state}
             onPress={() => openSettings(state?.update.version ? 'about' : 'general')}
           >
-            <span title={t('common:settingsShortcut')}>{t('common:settings')}</span>
+            <Settings size={17} />
             {state?.update.version && (
               <span
                 aria-label={t('common:updateAvailable')}
-                title={t('common:updateAvailable')}
-                className="size-1.5 rounded-full bg-accent"
+                role="img"
+                className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-accent"
               />
             )}
-          </Button>
+          </IconButton>
         </div>
       </TitleBar>
       <main className="app-shell">

@@ -1,6 +1,8 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
+import { Copy } from 'lucide-react';
+import { IconButton } from '../app/IconButton';
 import { backend, type SessionEvent } from '../bridge/api';
 import { copyToClipboard } from '../bridge/clipboard';
 import { Highlight } from './SessionText';
@@ -101,22 +103,29 @@ export function TimelineEvent({
     };
   }, [offset, event.id, sessionID, revision, attempt]);
   const partial = fragment.next > 0 || fragment.start > 0;
+  const copyFragment = () =>
+    void copyToClipboard(
+      safeText(fragment.text),
+      partial ? t('sessions:excerpt') : t('sessions:content'),
+    );
+  const tool = event.kind !== 'user' && event.kind !== 'assistant';
   const text = (
     <>
       <div className="session-copy-actions">
-        <Button
-          size="sm"
-          variant="ghost"
-          isDisabled={loading || copying}
-          onPress={() =>
-            void copyToClipboard(
-              safeText(fragment.text),
-              partial ? t('sessions:excerpt') : t('sessions:content'),
-            )
-          }
-        >
-          {partial ? t('sessions:copyExcerpt') : t('sessions:copyContent')}
-        </Button>
+        {!tool && <strong>{event.kind === 'user' ? t('sessions:user') : 'Codex'}</strong>}
+        {partial ? (
+          <Button size="sm" variant="ghost" isDisabled={loading || copying} onPress={copyFragment}>
+            {t('sessions:copyExcerpt')}
+          </Button>
+        ) : (
+          <IconButton
+            label={t('sessions:copyContent')}
+            isDisabled={loading || copying}
+            onPress={copyFragment}
+          >
+            <Copy size={14} />
+          </IconButton>
+        )}
         {partial && (
           <Button
             size="sm"
@@ -171,7 +180,6 @@ export function TimelineEvent({
       )}
     </>
   );
-  const tool = event.kind !== 'user' && event.kind !== 'assistant';
   const match =
     query.trim() &&
     safeText(fragment.text).toLowerCase().includes(safeText(query.trim()).toLowerCase());
@@ -221,12 +229,7 @@ export function TimelineEvent({
           )}
         </details>
       ) : (
-        <>
-          <div className="session-message-heading">
-            <strong>{event.kind === 'user' ? t('sessions:user') : 'Codex'}</strong>
-          </div>
-          {text}
-        </>
+        text
       )}
     </article>
   );

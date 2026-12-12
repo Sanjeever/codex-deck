@@ -7,6 +7,8 @@
   "unknown": "未知",
   "sessions": "会话",
   "privacy": "隐私",
+  "showIdentities": "显示账号身份",
+  "hideIdentities": "隐藏账号身份",
   "refreshSessions": "刷新会话",
   "autoRefreshing": "正在自动刷新",
   "refresh": "刷新",

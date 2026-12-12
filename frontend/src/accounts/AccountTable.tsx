@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { useEffect, useState, type RefObject } from 'react';
 import { Button, Dropdown, Input, Meter, TextField } from '@heroui/react';
+import { ChevronDown, Ellipsis } from 'lucide-react';
 import type { Account, QuotaWindow } from '../bridge/api';
 import { ErrorDetails } from '../app/ErrorDetails';
 import {
@@ -71,7 +72,8 @@ export function AccountTable({
           isDisabled={!!busy}
           className="row-menu"
         >
-          {!accounts.length && t('common:import')}▾
+          {!accounts.length && t('common:import')}
+          <ChevronDown size={15} />
         </Dropdown.Trigger>
         <Dropdown.Popover>
           <Dropdown.Menu
@@ -314,7 +316,7 @@ function AccountRow({
               isDisabled={!!busy}
               className="row-menu"
             >
-              ···
+              <Ellipsis size={17} />
             </Dropdown.Trigger>
             <Dropdown.Popover>
               <Dropdown.Menu

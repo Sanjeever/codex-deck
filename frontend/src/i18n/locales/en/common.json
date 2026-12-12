@@ -7,6 +7,8 @@
   "unknown": "Unknown",
   "sessions": "Sessions",
   "privacy": "Privacy",
+  "showIdentities": "Show account details",
+  "hideIdentities": "Hide account details",
   "refreshSessions": "Refresh sessions",
   "autoRefreshing": "Refreshing automatically",
   "refresh": "Refresh",

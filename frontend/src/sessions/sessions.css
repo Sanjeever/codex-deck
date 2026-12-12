@@ -397,11 +397,9 @@
   background: var(--session-subtle);
   border-radius: var(--session-radius);
 }
-.session-message-heading {
-  margin-bottom: var(--session-space);
+.session-copy-actions strong {
+  margin-right: auto;
   color: var(--session-secondary);
-}
-.session-message-heading strong {
   font-size: 12px;
   font-weight: 500;
 }
@@ -489,6 +487,7 @@
 }
 .session-copy-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 4px;

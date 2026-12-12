@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { useRef, type KeyboardEvent } from 'react';
 import { Button, Input, Spinner, TextField } from '@heroui/react';
+import { X } from 'lucide-react';
 import { groupBy, Highlight, projectLabel, localDate, localTime, ReadIssues } from './SessionText';
 import type { SessionBrowserController } from './useSessionBrowser';
 
@@ -84,7 +85,7 @@ export function SessionList({
                 aria-label={t('sessions:clearSearch')}
                 onPress={() => b.setSearch('')}
               >
-                ×
+                <X size={14} />
               </Button>
             ) : (
               <kbd>⌘ / Ctrl F</kbd>
