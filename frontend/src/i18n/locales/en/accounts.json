@@ -1,4 +1,8 @@
 {
+  "timeline": "Reset timeline",
+  "cutoff": "Show scheduled resets through {{time}}",
+  "now": "Now",
+  "later": "Later · {{time}}",
   "addAccount": "Add account",
   "search": "Search accounts",
   "searchShortcut": "Search accounts (Ctrl / ⌘ + F)",

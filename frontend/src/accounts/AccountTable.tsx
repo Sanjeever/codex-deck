@@ -8,7 +8,9 @@ import {
   DropdownMenuItem,
 } from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
-import { ChevronDown, Ellipsis } from 'lucide-react';
+import { ChevronDown, Ellipsis, ChartGantt } from 'lucide-react';
+import { IconButton } from '../app/IconButton';
+import { ResetAxis, ResetTrack, resetOrder, type ResetView } from './ResetTimeline';
 import type { Account, QuotaWindow } from '../bridge/api';
 import { ErrorDetails } from '../app/ErrorDetails';
 import {
@@ -57,6 +59,9 @@ export function AccountTable({
 }: AccountTableProps) {
   const [now, setNow] = useState(Date.now);
   const [filter, setFilter] = useState<AccountFilter>('all');
+  const [timeline, setTimeline] = useState(false);
+  const [period, setPeriod] = useState<ResetView['period']>('five_hour');
+  const [cutoff, setCutoff] = useState(100);
   useEffect(() => {
     const update = () => setNow(Date.now());
     const timer = window.setInterval(update, 60_000);
@@ -68,6 +73,8 @@ export function AccountTable({
   }, []);
   const threshold = lowQuotaThreshold(configuredThreshold);
   const visible = visibleAccounts(accounts, query, sort, now, filter, privacy, threshold);
+  const view = timeline ? { period, cutoff, now } : null;
+  if (view) visible.sort(resetOrder(view));
   const addAccount = (
     <div className="flex items-center gap-1">
       <Button size="sm" aria-keyshortcuts="Control+n Meta+n" disabled={!!busy} onClick={onAdd}>
@@ -130,40 +137,67 @@ export function AccountTable({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={!!busy}
-              className="sort-trigger"
-              aria-label={t('accounts:sort')}
-            >
-              {(
-                {
-                  name: t('accounts:name'),
-                  quota: t('accounts:combinedQuota'),
-                  five_hour: t('accounts:shortQuota'),
-                  weekly: t('accounts:weeklyQuota'),
-                } as Record<string, string>
-              )[sort] || t('accounts:defaultSort')}{' '}
-              ▾
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" aria-label={t('accounts:sort')}>
-              <DropdownMenuItem onSelect={() => onSort('')}>
-                {t('accounts:defaultSort')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onSort('name')}>
-                {t('accounts:name')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onSort('quota')}>
-                {t('accounts:combinedQuota')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onSort('five_hour')}>
-                {t('accounts:shortQuota')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onSort('weekly')}>
-                {t('accounts:weeklyQuota')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <IconButton
+            label={t('accounts:timeline')}
+            aria-pressed={timeline}
+            variant={timeline ? 'secondary' : 'ghost'}
+            onClick={() => setTimeline(!timeline)}
+          >
+            <ChartGantt />
+          </IconButton>
+          {timeline ? (
+            <div className="flex gap-1">
+              {(['five_hour', 'weekly'] as const).map((value) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={period === value ? 'secondary' : 'ghost'}
+                  aria-pressed={period === value}
+                  onClick={() => {
+                    setPeriod(value);
+                    setCutoff(100);
+                  }}
+                >
+                  {value === 'five_hour' ? '5H' : 'Weekly'}
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={!!busy}
+                className="sort-trigger"
+                aria-label={t('accounts:sort')}
+              >
+                {(
+                  {
+                    name: t('accounts:name'),
+                    quota: t('accounts:combinedQuota'),
+                    five_hour: t('accounts:shortQuota'),
+                    weekly: t('accounts:weeklyQuota'),
+                  } as Record<string, string>
+                )[sort] || t('accounts:defaultSort')}{' '}
+                ▾
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" aria-label={t('accounts:sort')}>
+                <DropdownMenuItem onSelect={() => onSort('')}>
+                  {t('accounts:defaultSort')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onSort('name')}>
+                  {t('accounts:name')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onSort('quota')}>
+                  {t('accounts:combinedQuota')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onSort('five_hour')}>
+                  {t('accounts:shortQuota')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onSort('weekly')}>
+                  {t('accounts:weeklyQuota')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {addAccount}
         </div>
       </div>
@@ -183,14 +217,34 @@ export function AccountTable({
         </div>
       )}
       <div className="table-scroll">
-        <table aria-label={t('accounts:table')}>
+        <table
+          className={view ? 'reset-table' : undefined}
+          aria-label={view ? t('accounts:timeline') : t('accounts:table')}
+        >
           <thead>
             <tr>
               <th>{t('accounts:title')}</th>
-              <th>{t('accounts:plan')}</th>
-              <th>{t('accounts:shortRemaining')}</th>
-              <th>{t('accounts:weeklyRemaining')}</th>
-              <th>{t('accounts:credits')}</th>
+              {view ? (
+                <>
+                  <th>
+                    {t(
+                      view.period === 'five_hour'
+                        ? 'accounts:shortRemaining'
+                        : 'accounts:weeklyRemaining',
+                    )}
+                  </th>
+                  <th>
+                    <ResetAxis view={view} setCutoff={setCutoff} />
+                  </th>
+                </>
+              ) : (
+                <>
+                  <th>{t('accounts:plan')}</th>
+                  <th>{t('accounts:shortRemaining')}</th>
+                  <th>{t('accounts:weeklyRemaining')}</th>
+                  <th>{t('accounts:credits')}</th>
+                </>
+              )}
               <th className="text-right">{t('accounts:actions')}</th>
             </tr>
           </thead>
@@ -199,6 +253,7 @@ export function AccountTable({
               <AccountRow
                 key={account.id}
                 account={account}
+                view={view}
                 accounts={accounts}
                 privacy={privacy}
                 busy={busy}
@@ -215,6 +270,7 @@ export function AccountTable({
 }
 
 function AccountRow({
+  view,
   account,
   accounts,
   privacy,
@@ -224,6 +280,7 @@ function AccountRow({
   onAction,
 }: Pick<AccountTableProps, 'accounts' | 'privacy' | 'busy' | 'onAction'> & {
   account: Account;
+  view: ResetView | null;
   now: number;
   threshold: number;
 }) {
@@ -287,26 +344,44 @@ function AccountRow({
           </p>
         )}
       </td>
-      <td>
-        <span className="plan-name">{account.plan || t('common:unknown')}</span>
-      </td>
-      <td>
-        <Quota label="5H" value={account.usage?.five_hour} now={now} threshold={threshold} />
-      </td>
-      <td>
-        <Quota label="Weekly" value={account.usage?.weekly} now={now} threshold={threshold} />
-      </td>
-      <td>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="px-0"
-          disabled={!!busy}
-          onClick={() => onAction('credits', account)}
-        >
-          {count == null ? t('common:unknown') : t('accounts:creditCount', { count })}
-        </Button>
-      </td>
+      {view ? (
+        <>
+          <td>
+            <Quota
+              label={view.period === 'five_hour' ? '5H' : 'Weekly'}
+              value={account.usage?.[view.period]}
+              now={now}
+              threshold={threshold}
+            />
+          </td>
+          <td>
+            <ResetTrack account={account} view={view} />
+          </td>
+        </>
+      ) : (
+        <>
+          <td>
+            <span className="plan-name">{account.plan || t('common:unknown')}</span>
+          </td>
+          <td>
+            <Quota label="5H" value={account.usage?.five_hour} now={now} threshold={threshold} />
+          </td>
+          <td>
+            <Quota label="Weekly" value={account.usage?.weekly} now={now} threshold={threshold} />
+          </td>
+          <td>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="px-0"
+              disabled={!!busy}
+              onClick={() => onAction('credits', account)}
+            >
+              {count == null ? t('common:unknown') : t('accounts:creditCount', { count })}
+            </Button>
+          </td>
+        </>
+      )}
       <td>
         <div className="flex justify-end items-center gap-2">
           {!account.current && (

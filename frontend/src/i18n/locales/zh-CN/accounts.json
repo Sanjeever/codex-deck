@@ -1,4 +1,8 @@
 {
+  "timeline": "额度恢复时间轴",
+  "cutoff": "突出显示 {{time}} 前计划恢复的账号",
+  "now": "现在",
+  "later": "稍后 · {{time}}",
   "addAccount": "添加账号",
   "search": "搜索账号",
   "searchShortcut": "搜索账号（Ctrl / ⌘ + F）",

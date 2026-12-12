@@ -6,6 +6,58 @@ import { AccountTable } from './AccountTable';
 
 afterEach(cleanup);
 
+it('时间轴按恢复时刻排序，保留隐私、过期和未知状态', () => {
+  const now = Date.now();
+  function account(alias: string, hours: number, stale = false) {
+    return createAccount({
+      id: alias,
+      alias,
+      usage: {
+        plan: 'plus',
+        queried_at: new Date(now - (stale ? 600000 : 0)).toISOString(),
+        reset_credits: null,
+        weekly: null,
+        five_hour: {
+          remaining_percent: 5,
+          reset_at: new Date(now + hours * 3600000).toISOString(),
+        },
+      },
+    });
+  }
+  const accounts = [account('Old', 1, true), account('Later', 4), account('Soon', 2)];
+  render(
+    <AccountTable
+      accounts={accounts}
+      privacy
+      busy=""
+      query=""
+      sort=""
+      searchRef={{ current: null }}
+      onQuery={vi.fn()}
+      onSort={vi.fn()}
+      onAction={vi.fn()}
+      onAdd={vi.fn()}
+      onImport={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '额度恢复时间轴' }));
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows.map((row) => row.querySelector('.font-medium')?.textContent)).toEqual([
+    'Soon',
+    'Later',
+    'Old',
+  ]);
+  expect(screen.queryByText(accounts[0].email)).toBeNull();
+  expect(rows[2].querySelector('time')).toBeNull();
+  fireEvent.change(screen.getByRole('slider'), { target: { value: 50 } });
+  expect(
+    screen.getByRole('slider').getAttribute('aria-valuenow') ??
+      (screen.getByRole('slider') as HTMLInputElement).value,
+  ).toBe('50');
+  fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
+  expect(screen.queryAllByRole('meter')).toHaveLength(0);
+});
+
 it('表格警示与筛选随低额度阈值变化，关闭通知不影响判断', () => {
   const account = createAccount({
     usage: {
