@@ -8,42 +8,36 @@
 | --- | --- |
 | Go 版本与依赖 | [`go.mod`](../go.mod)、`go.sum` |
 | React 等前端依赖、pnpm 版本、前端命令 | [`frontend/package.json`](../frontend/package.json)、`pnpm-lock.yaml` |
-| 发布使用的 Node 版本、Wails CLI、平台和系统依赖 | [发布工作流](../.github/workflows/release.yml) |
-| Wails 开发与构建入口 | [`wails.json`](../wails.json) |
+| 发布使用的 Node 版本、平台和系统依赖 | [发布工作流](../.github/workflows/release.yml) |
+| 开发与构建命令、Wails CLI | [`package.json`](../package.json)、[`scripts/wails.mjs`](../scripts/wails.mjs)、[`wails.json`](../wails.json) |
 | 程序版本与系统版本信息同步 | [`scripts/version.mjs`](../scripts/version.mjs)、[`version.go`](../version.go) |
 
 安装 Go、Node、配置指定 pnpm，以及对应平台原生依赖。平台要求见 [Wails 安装文档](https://wails.io/docs/gettingstarted/installation/)。macOS 构建需要 Xcode Command Line Tools；Linux 需要 C 工具链、GTK 与匹配的 WebKitGTK；Windows 运行需要 WebView2。
 
-在仓库根目录安装与项目依赖一致的 Wails CLI，然后安装前端依赖。以下安装命令适用于 Bash 和 PowerShell：
+在仓库根目录安装前端依赖。Node.js 使用与 CI 一致的版本。桌面命令按 Go 模块版本安装 Wails CLI 到项目的 `.tools/`。
 
 ```sh
-go install "github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
 pnpm --dir frontend install --frozen-lockfile
+pnpm wails:doctor
 ```
 
 ## 启动与构建
 
 ```sh
-wails dev
-wails build -clean
+pnpm dev
+pnpm build
 ```
 
 Wails 构建命令安装依赖并构建前端。产物位于 `build/bin`，macOS 产物为完整 `.app`。单独运行 Vite 不提供 Go 绑定，不能代替完整桌面验证。
 
 macOS 构建通过 `postBuildHooks` 调用 [`scripts/darwin-icon.sh`](../scripts/darwin-icon.sh)，从 `build/appicon.png` 生成含标准倍率和 Retina 图层的完整 ICNS，再更新本地临时签名。Wails 当前内置编码器缺少标准倍率图层，会使 Finder 列表小图标显示异常；上游修复后可重新评估此步骤。脚本使用系统自带的 `sips`、`iconutil` 和 `codesign`，CI 的 Developer ID 签名与公证在此之后执行。
 
-Linux 使用 WebKitGTK 4.1 时，开发、构建及涉及桌面依赖的 Go 检查均需携带 `webkit2_41` 标签，保持编译与运行库一致。例如：
-
-```sh
-wails dev -tags webkit2_41
-wails build -clean -tags webkit2_41
-go test -tags webkit2_41 ./...
-```
+根目录开发、构建和 Go 检查命令在 Linux 上使用 WebKitGTK 4.1。直接运行 Go 命令时要带上 `-tags webkit2_41`。
 
 本地构建默认标记为开发版，不能自动安装更新。需要验证正式版更新流程时显式加入发布标记；系统依赖仍沿用当前平台对应标签。
 
 ```sh
-wails build -clean -ldflags "-X main.releaseBuild=true"
+pnpm build -ldflags "-X main.releaseBuild=true"
 ```
 
 这只是构建操作，不会发布。正式 CI 另注入实际提交号用于排错。
@@ -86,7 +80,7 @@ pnpm --dir frontend test src/sessions/SessionBrowser.test.tsx src/app/App.test.t
 以下使用一个示例正式版本，执行时替换为待发布版本。先创建并编写 `docs/releases/1.0.1.md`，再执行：
 
 ```sh
-pnpm --dir frontend bump 1.0.1
+pnpm bump 1.0.1
 node scripts/version.mjs check v1.0.1
 ```
 

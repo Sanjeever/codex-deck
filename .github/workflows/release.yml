@@ -41,19 +41,12 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - run: pnpm --dir frontend install --frozen-lockfile
-      - run: pnpm --dir frontend test
-      - run: pnpm --dir frontend build
-      - name: 测试 Go
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then go test -tags webkit2_41 ./...; else go test ./...; fi
-      - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.12.0
+      - run: pnpm test:frontend
+      - run: pnpm build:frontend
+      - run: pnpm test:go
       - name: 构建
         shell: bash
-        run: |
-          tags=""
-          if [ "$RUNNER_OS" = Linux ]; then tags="-tags webkit2_41"; fi
-          wails build -clean -s -nosyncgomod -platform '${{ matrix.platform }}' $tags -ldflags '-X main.releaseBuild=true -X main.buildCommit=${{ github.sha }}'
+        run: pnpm build -s -platform '${{ matrix.platform }}' -ldflags '-X main.releaseBuild=true -X main.buildCommit=${{ github.sha }}'
       - name: macOS 签名与公证
         if: runner.os == 'macOS'
         env:

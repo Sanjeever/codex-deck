@@ -1,0 +1,18 @@
+{
+  "name": "codex-deck-workbench",
+  "private": true,
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "dev": "node scripts/wails.mjs dev",
+    "build": "node scripts/wails.mjs build -clean -nosyncgomod",
+    "wails:doctor": "node scripts/wails.mjs doctor",
+    "dev:frontend": "pnpm --dir frontend dev",
+    "build:frontend": "pnpm --dir frontend build",
+    "typecheck": "pnpm --dir frontend typecheck",
+    "test:frontend": "pnpm --dir frontend test",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "test:go": "node scripts/go.mjs test",
+    "test": "pnpm test:scripts && pnpm test:frontend && pnpm build:frontend && pnpm test:go",
+    "bump": "node scripts/version.mjs bump"
+  }
+}

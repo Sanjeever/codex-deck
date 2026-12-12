@@ -1,4 +1,5 @@
-frontend/node_modules/
+node_modules/
+.tools/
 frontend/dist/
 frontend/wailsjs/
 frontend/package.json.md5

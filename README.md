@@ -31,16 +31,15 @@ README 描述当前源码能力。某个安装包包含哪些功能，以对应�
 先按 [开发与发布](docs/development.md) 准备工具链和平台依赖，再在仓库根目录启动完整应用。
 
 ```sh
-wails dev
+pnpm dev
 ```
 
-单独构建前端并运行检查。
+构建桌面应用或运行测试。
 
 ```sh
 pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend build
-pnpm --dir frontend test
-go test ./...
+pnpm build
+pnpm test
 ```
 
 Linux 的 WebKitGTK 构建标签、桌面构建、版本 bump、发布和验证边界见开发文档。单独启动 Vite 不包含 Go 后端。
