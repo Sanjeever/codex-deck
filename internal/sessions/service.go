@@ -9,10 +9,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,6 +28,7 @@ const matchPageSize = 100
 const cachedDocuments = 8
 
 type entry struct {
+	preview  bool
 	path     string
 	info     fs.FileInfo
 	summary  Summary
@@ -126,7 +129,7 @@ func (s *Service) label(path string) string {
 	return rel
 }
 
-func (s *Service) load(ctx context.Context, path string, needDocument bool) (*entry, *os.File, error) {
+func (s *Service) load(ctx context.Context, path string, needDocument, preview bool) (*entry, *os.File, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
@@ -143,8 +146,11 @@ func (s *Service) load(ctx context.Context, path string, needDocument bool) (*en
 	s.mu.Lock()
 	e := s.files[id]
 	s.mu.Unlock()
-	if e == nil || !sameVersion(e.info, info) || (needDocument && e.doc == nil) {
-		read := readSummary
+	if e == nil || !sameVersion(e.info, info) || (needDocument && e.doc == nil) || (e.preview && !preview) {
+		read := readListEntry
+		if preview {
+			read = readPreview
+		}
 		if needDocument {
 			read = readDocument
 		}
@@ -163,10 +169,11 @@ func (s *Service) load(ctx context.Context, path string, needDocument bool) (*en
 			return nil, nil, msg.SessionRetry.Err()
 		}
 		if sessionID, err := uuid.Parse(d.summary.ID); err == nil {
+			d.summary.CodexID = sessionID.String()
 			d.summary.ResumeCommand = "codex resume " + sessionID.String()
 		}
 		d.summary.ID = id
-		e = &entry{path: path, info: info, summary: d.summary, issues: d.issues}
+		e = &entry{path: path, info: info, summary: d.summary, issues: d.issues, preview: preview}
 		if needDocument {
 			e.doc = d
 		}
@@ -178,7 +185,7 @@ func (s *Service) load(ctx context.Context, path string, needDocument bool) (*en
 		return nil, nil, err
 	}
 	previous := s.files[id]
-	if previous != nil && sameVersion(previous.info, info) && (!needDocument || previous.doc != nil) {
+	if previous != nil && sameVersion(previous.info, info) && (!needDocument || previous.doc != nil) && (!previous.preview || preview) {
 		e = previous
 	}
 	// Published entries are immutable; readers may still hold an evicted index.
@@ -192,6 +199,9 @@ func (s *Service) load(ctx context.Context, path string, needDocument bool) (*en
 	}
 	e = &updated
 	s.files[id] = e
+	if !needDocument {
+		return e, f, nil
+	}
 	count := 0
 	oldestID := ""
 	for candidateID, candidate := range s.files {
@@ -287,6 +297,13 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 	candidates := []*entry{}
 	revisions := []string{}
 	search := strings.TrimSpace(query.Search)
+	type source struct {
+		path  string
+		info  fs.FileInfo
+		entry *entry
+		err   error
+	}
+	var files []source
 	err = filepath.WalkDir(s.root, func(path string, d fs.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -312,18 +329,79 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 		if !strings.HasSuffix(d.Name(), ".jsonl") {
 			return nil
 		}
-		e, f, readErr := s.load(ctx, path, false)
-		if readErr != nil {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: readErr.Error()})
+		info, statErr := d.Info()
+		if statErr != nil {
+			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: statErr.Error()})
 			return nil
 		}
-		defer f.Close()
-		seen[e.summary.ID] = true
+		id := fmt.Sprintf("%x", sha256.Sum256([]byte(s.label(path))))
+		seen[id] = true
+		s.mu.Lock()
+		existing := s.files[id]
+		s.mu.Unlock()
+		if existing != nil && (existing.preview || !sameVersion(existing.info, info)) {
+			existing = nil
+		}
+		files = append(files, source{path: path, info: info, entry: existing})
+		return nil
+	})
+	if err != nil {
+		return page, err
+	}
+	if query.Preview && len(files) > listPageSize && query.Cursor == "" && search == "" && query.Project == "" && query.Date == "" && query.Model == "" {
+		sort.Slice(files, func(i, j int) bool { return files[i].info.ModTime().After(files[j].info.ModTime()) })
+		files = files[:listPageSize]
+		page.Partial = true
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range min(len(files), 4, runtime.GOMAXPROCS(0)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for ctx.Err() == nil {
+				i := int(next.Add(1)) - 1
+				if i >= len(files) {
+					return
+				}
+				src := &files[i]
+				if src.entry != nil {
+					continue
+				}
+				var f *os.File
+				src.entry, f, src.err = s.load(ctx, src.path, false, page.Partial)
+				if f != nil {
+					f.Close()
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return page, err
+	}
+	page.Models = []string{}
+	for _, src := range files {
+		if src.err != nil {
+			page.Issues = append(page.Issues, Issue{File: s.label(src.path), Message: src.err.Error()})
+			continue
+		}
+		e := src.entry
 		revisions = append(revisions, e.summary.ID+e.revision)
-		page.Issues = append(page.Issues, e.issues...)
+		if len(e.issues) > 0 {
+			page.Issues = append(page.Issues, e.issues[0])
+		}
+		for _, model := range e.summary.Models {
+			if !contains(page.Models, model) {
+				page.Models = append(page.Models, model)
+			}
+		}
+		if query.Model != "" && !contains(e.summary.Models, query.Model) {
+			continue
+		}
+		if query.Agents == "main" && e.summary.Subagent || query.Agents == "sub" && !e.summary.Subagent {
+			continue
+		}
 		if e.summary.Project != "" {
 			projects[e.summary.Project] = true
 		}
@@ -331,17 +409,14 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 			dates[date] = true
 		}
 		if query.Project != "" && query.Project != e.summary.Project {
-			return nil
+			continue
 		}
 		if query.Date != "" && query.Date != localDate(e.summary.UpdatedAt) {
-			return nil
+			continue
 		}
 		candidates = append(candidates, e)
-		return nil
-	})
-	if err != nil {
-		return page, err
 	}
+	sort.Strings(page.Models)
 	if err := ctx.Err(); err != nil {
 		return page, err
 	}
@@ -361,7 +436,40 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(page.Dates)))
 	sort.Strings(revisions)
-	pageKey := key(query.Search, query.Project, query.Date, strings.Join(revisions, ","))
+	pageKey := key(query.Search, query.Scope, query.Model, query.Agents, strconv.FormatBool(page.Partial), query.Project, query.Date, strings.Join(revisions, ","))
+	sort.Slice(candidates, func(i, j int) bool {
+		a, b := candidates[i].summary, candidates[j].summary
+		if a.UpdatedAt == b.UpdatedAt {
+			return a.ID < b.ID
+		}
+		return newer(a.UpdatedAt, b.UpdatedAt)
+	})
+	if query.Scope == "content" && search != "" {
+		start, err := parseCursor(query.Cursor, pageKey, len(candidates))
+		if err != nil {
+			return page, err
+		}
+		deadline := time.Now().Add(180 * time.Millisecond)
+		for i := start; i < len(candidates); i++ {
+			e := candidates[i]
+			d, err := s.searchFile(ctx, e, search)
+			if ctx.Err() != nil {
+				return page, ctx.Err()
+			}
+			if err != nil {
+				page.Issues = append(page.Issues, Issue{File: s.label(e.path), Message: err.Error()})
+			} else if len(d.matches) > 0 {
+				row, m := e.summary, d.matches[0]
+				row.Snippet, row.MatchEventID, row.MatchTextOffset = m.Snippet, m.EventID, m.TextOffset
+				page.Sessions = append(page.Sessions, row)
+			}
+			if (time.Now().After(deadline) || len(page.Sessions) == listPageSize) && i+1 < len(candidates) {
+				page.NextCursor = cursor(pageKey, i+1)
+				break
+			}
+		}
+		return page, nil
+	}
 	s.mu.Lock()
 	cached := s.listCache
 	s.mu.Unlock()
@@ -373,10 +481,16 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 			}
 			summary := e.summary
 			if search != "" {
-				metadata := summary.Title + "\n" + summary.Project
+				metadata := summary.Title + "\n" + summary.Project + "\n" + summary.CodexID
 				matched := strings.Contains(strings.ToLower(metadata), strings.ToLower(search))
 				if matched {
 					summary.Snippet = excerpt(metadata, search, 180)
+				}
+				if query.Scope == "metadata" {
+					if matched {
+						cached.rows = append(cached.rows, summary)
+					}
+					continue
 				}
 				d, searchErr := s.searchFile(ctx, e, search)
 				if searchErr != nil {
@@ -399,12 +513,6 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 			}
 			cached.rows = append(cached.rows, summary)
 		}
-		sort.Slice(cached.rows, func(i, j int) bool {
-			if cached.rows[i].UpdatedAt == cached.rows[j].UpdatedAt {
-				return cached.rows[i].ID < cached.rows[j].ID
-			}
-			return newer(cached.rows[i].UpdatedAt, cached.rows[j].UpdatedAt)
-		})
 		s.mu.Lock()
 		if ctx.Err() == nil && len(cached.issues) == 0 {
 			s.listCache = cached
@@ -435,7 +543,7 @@ func (s *Service) session(ctx context.Context, id string, needDocument bool) (*e
 	if e == nil {
 		return nil, nil, msg.SessionMissing.Err()
 	}
-	return s.load(ctx, e.path, needDocument)
+	return s.load(ctx, e.path, needDocument, false)
 }
 func filtered(event Event, filter string) bool {
 	switch filter {

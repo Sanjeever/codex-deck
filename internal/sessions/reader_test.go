@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -175,11 +174,11 @@ func TestSummaryMatchesDetailWithoutEventIndex(t *testing.T) {
 		response("function_call_output", map[string]any{"call_id": "c", "output": "result"}) +
 		response("function_call_output", map[string]any{"call_id": "c", "output": "extra"}) + "{broken}\n"
 	d, f := parseFixture(t, data)
-	summary, err := readSummary(context.Background(), f, "rollout-test.jsonl")
+	summary, err := readListEntry(context.Background(), f, "rollout-test.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(summary.summary, d.summary) || !reflect.DeepEqual(summary.issues, d.issues) || len(summary.events) != 0 || len(summary.turns) != 0 {
+	if summary.summary.Title != d.summary.Title || summary.summary.UpdatedAt != d.summary.UpdatedAt || len(summary.issues) != 1 || summary.issues[0].Line != 6 || len(summary.events) != 0 || len(summary.turns) != 0 {
 		t.Fatalf("summary diverged or retained detail: %+v", summary)
 	}
 }
@@ -210,7 +209,7 @@ func TestStreamingMatchesKeepTimelineOrderAndMergedOffsets(t *testing.T) {
 	}
 }
 
-func TestSummaryProjectionPreservesSourceSelectionAndIssues(t *testing.T) {
+func TestCatalogPreservesRecordedTitleAndTime(t *testing.T) {
 	for _, data := range []string{
 		meta("s", "/p") + response("message", map[string]any{"role": "user", "content": "fallback"}) + user("actual"),
 		meta("s", "/p") + response("message", map[string]any{"role": "user", "content": "only source"}),
@@ -219,8 +218,8 @@ func TestSummaryProjectionPreservesSourceSelectionAndIssues(t *testing.T) {
 		meta("s", "/p") + row("event_msg", map[string]any{"type": "item_completed", "item": []int{1}}),
 	} {
 		detail, file := parseFixture(t, data)
-		summary, err := readSummary(context.Background(), file, "rollout-test.jsonl")
-		if err != nil || !reflect.DeepEqual(detail.summary, summary.summary) || !reflect.DeepEqual(detail.issues, summary.issues) {
+		summary, err := readListEntry(context.Background(), file, "rollout-test.jsonl")
+		if err != nil || detail.summary.Title != summary.summary.Title || detail.summary.UpdatedAt != summary.summary.UpdatedAt {
 			t.Fatalf("summary projection changed recorded behavior: %+v %v", summary, err)
 		}
 	}
@@ -251,7 +250,11 @@ func BenchmarkRollout(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				if _, err := readRollout(context.Background(), f, "rollout.jsonl", index, ""); err != nil {
+				read := readListEntry
+				if index {
+					read = readDocument
+				}
+				if _, err := read(context.Background(), f, "rollout.jsonl"); err != nil {
 					b.Fatal(err)
 				}
 			}

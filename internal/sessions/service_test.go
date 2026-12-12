@@ -194,6 +194,46 @@ func TestNewestOrderAndInvalidCursor(t *testing.T) {
 	}
 }
 
+func TestRecentPreviewThenCatalogAndScopedSearch(t *testing.T) {
+	s, root := newFixtureService(t)
+	for i := 0; i < listPageSize+2; i++ {
+		data := meta(fmt.Sprint(i), "/p") + user("title") + row("turn_context", map[string]any{"model": "m"}) + response("message", map[string]any{"role": "assistant", "content": "body only"})
+		fixture(t, filepath.Join(root, fmt.Sprintf("%d.jsonl", i)), data)
+	}
+	preview, err := s.List(ListQuery{Preview: true})
+	if err != nil || !preview.Partial || len(preview.Sessions) != listPageSize {
+		t.Fatalf("preview: %v %v", preview, err)
+	}
+	if _, err = s.Read(ReadQuery{ID: preview.Sessions[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.List(ListQuery{Search: "body only", Scope: "metadata"})
+	if err != nil || len(page.Sessions) != 0 || len(page.Models) != 1 {
+		t.Fatalf("metadata: %v %v", page, err)
+	}
+	seen := map[string]bool{}
+	q := ListQuery{Search: "body only", Scope: "content", Model: "m"}
+	for {
+		page, err = s.List(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range page.Sessions {
+			if item.MatchEventID == "" || seen[item.ID] {
+				t.Fatal("missing or duplicate content result")
+			}
+			seen[item.ID] = true
+		}
+		q.Cursor = page.NextCursor
+		if q.Cursor == "" {
+			break
+		}
+	}
+	if len(seen) != listPageSize+2 {
+		t.Fatal(len(seen))
+	}
+}
+
 func TestCanceledAndSupersededRequestsStayIndependent(t *testing.T) {
 	s, root := newFixtureService(t)
 	fixture(t, filepath.Join(root, "s.jsonl"), meta("s", "/p")+user("request"))

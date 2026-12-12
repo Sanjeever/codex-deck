@@ -8,6 +8,8 @@ type Issue struct {
 }
 
 type Summary struct {
+	CodexID         string   `json:"codex_id,omitempty"`
+	Subagent        bool     `json:"subagent,omitempty"`
 	ID              string   `json:"id"`
 	ResumeCommand   string   `json:"resume_command,omitempty"`
 	Title           string   `json:"title"`
@@ -39,6 +41,10 @@ type Turn struct {
 }
 
 type ListQuery struct {
+	Preview   bool   `json:"preview,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	Agents    string `json:"agents,omitempty"`
+	Model     string `json:"model,omitempty"`
 	RequestID uint64 `json:"request_id,omitempty"`
 	Search    string `json:"search"`
 	Project   string `json:"project"`
@@ -47,6 +53,8 @@ type ListQuery struct {
 }
 
 type ListPage struct {
+	Partial    bool      `json:"partial,omitempty"`
+	Models     []string  `json:"models"`
 	Sessions   []Summary `json:"sessions"`
 	Projects   []string  `json:"projects"`
 	Dates      []string  `json:"dates"`
