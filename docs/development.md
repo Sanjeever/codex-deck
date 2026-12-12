@@ -7,7 +7,8 @@
 | 内容 | 事实来源 |
 | --- | --- |
 | Go 版本与依赖 | [`go.mod`](../go.mod)、`go.sum` |
-| React 等前端依赖、pnpm 版本、前端命令 | [`frontend/package.json`](../frontend/package.json)、`pnpm-lock.yaml` |
+| React 等前端依赖、前端命令 | [`frontend/package.json`](../frontend/package.json)、[`frontend/pnpm-lock.yaml`](../frontend/pnpm-lock.yaml) |
+| pnpm 版本、日常检查与平台矩阵 | [`package.json`](../package.json)、[持续集成工作流](../.github/workflows/ci.yml) |
 | 发布使用的 Node 版本、平台和系统依赖 | [发布工作流](../.github/workflows/release.yml) |
 | 开发与构建命令、Wails CLI | [`package.json`](../package.json)、[`scripts/wails.mjs`](../scripts/wails.mjs)、[`wails.json`](../wails.json) |
 | 程序版本与系统版本信息同步 | [`scripts/version.mjs`](../scripts/version.mjs)、[`assets.go`](../assets.go) |
@@ -44,7 +45,7 @@ pnpm build -ldflags "-X main.releaseBuild=true"
 
 ## 验证与隔离
 
-在根目录按改动选择检查。`pnpm verify` 按日常 CI 顺序检查格式、静态分析、脚本和前后端测试，前端构建包含类型检查。`pnpm fmt` 用 Oxfmt 与 gofmt 写入格式变更。
+安装前端依赖后，在根目录按改动选择检查。`pnpm verify` 按日常 CI 顺序检查格式、静态分析、脚本和前后端测试，前端构建包含类型检查。`pnpm fmt` 用 Oxfmt 与 gofmt 写入格式变更。CI 最后执行 `pnpm build -s`，复用已验证的前端产物打包桌面应用。
 
 ```sh
 pnpm fmt:check
@@ -54,7 +55,9 @@ pnpm test
 pnpm verify
 ```
 
-Go 入口嵌入前端构建产物，干净检出首次运行根包 Go 检查前需构建前端。`-race` 仅在需要并发检查时使用，要求启用 CGO 并提供可用 C 编译器；平台标签同样适用。
+Go 入口嵌入前端构建产物，干净检出首次单独运行根包 Go 检查前先执行 `pnpm build:frontend`。`-race` 仅在需要并发检查时使用，要求启用 CGO 并提供可用 C 编译器，平台标签同样适用。
+
+新增界面文案时同步更新 [前端双语资源](../frontend/src/i18n/locales)。Go 消息在 [`internal/message`](../internal/message) 中定义消息键及两种译文，前端复用这份资源。`pnpm test:scripts` 检查双语键和插值参数，Go 测试检查消息常量是否有对应译文。
 
 Go 测试使用临时目录、本地签发令牌和本地 HTTP 服务；前端测试使用替身 Wails 绑定。正常启动完整应用会访问真实用户配置和 CLI 目录，不能把开发启动当作隔离测试。涉及账号保存、CLI 写入、备份恢复与更新替换的验证应使用隔离数据，不能覆盖用户实际状态。
 
