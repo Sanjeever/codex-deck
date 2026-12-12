@@ -280,6 +280,7 @@ export interface SessionEvent {
   phase?: string;
   exit_code?: number;
   duration_ms?: number;
+  completed_at?: string;
   id: string;
   turn: number;
   kind: string;

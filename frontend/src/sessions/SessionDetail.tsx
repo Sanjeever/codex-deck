@@ -27,6 +27,7 @@ import { groupBy, localDate, localTime, projectLabel, ReadIssues } from './Sessi
 import { TimelineEvents } from './TimelineEvents';
 import { Changes } from './Changes';
 import { TurnMap } from './TurnMap';
+import { Waterfall } from './Waterfall';
 import { copyToClipboard } from '../bridge/clipboard';
 import { readConversation } from './conversation';
 import { nextSessionRequest, type SessionBrowserController } from './useSessionBrowser';
@@ -364,6 +365,7 @@ export function SessionDetail({
                 { id: 'chat', label: t('sessions:conversation') },
                 { id: 'changes', label: t('sessions:changes') },
                 { id: 'all', label: t('sessions:activity') },
+                { id: 'trace', label: t('sessions:trace') },
               ].map((item) => (
                 <Button
                   key={item.id}
@@ -585,7 +587,15 @@ export function SessionDetail({
                 </h3>
               </div>
             )}
-            {b.filter === 'changes' && page ? (
+            {b.filter === 'trace' && page && page.events.length ? (
+              <Waterfall
+                key={page.revision}
+                page={page}
+                active={active && keyboardEnabled}
+                safeText={safeText}
+                jump={(event_id) => b.jump({ event_id, text_offset: 0 })}
+              />
+            ) : b.filter === 'changes' && page ? (
               <Changes key={page.revision} page={page} safeText={safeText} jump={b.jumpTurn} />
             ) : (
               [...turns].map(([number, events]) => (

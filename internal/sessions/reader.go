@@ -364,8 +364,9 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 			}
 			if b.index {
 				e := &d.events[call.index]
-				if str(p, "type") == "item_completed" || str(p, "type") == "patch_apply_end" {
+				if str(p, "type") == "item_completed" || str(p, "type") == "patch_apply_end" || str(p, "type") == "exec_command_end" {
 					enrich(&e.Event, p)
+					e.CompletedAt = timestamp
 					if len(e.Changes) > 0 && call.sources >= 2 {
 						e.sources[1] = ref
 					}
@@ -429,6 +430,9 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 	if b.index {
 		event := Event{ID: id, Turn: b.turn, Kind: kind, Time: timestamp, Name: name, Status: status}
 		enrich(&event, p)
+		if str(p, "type") == "item_completed" || str(p, "type") == "exec_command_end" {
+			event.CompletedAt = timestamp
+		}
 		if r.Type == "compacted" {
 			event.Action = r.Type
 		}

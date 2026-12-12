@@ -75,3 +75,20 @@ func TestTurnInputUsesLastRecordedResponse(t *testing.T) {
 		t.Fatal(d.turns)
 	}
 }
+
+func TestTraceRetainsCompletionAndDefersContent(t *testing.T) {
+	s, root := newFixtureService(t)
+	fixture(t, filepath.Join(root, "trace.jsonl"), meta("s", "/p")+user("request")+row("event_msg", map[string]any{"type": "item_completed", "item": map[string]any{"type": "CommandExecution", "command": "check", "aggregated_output": "body", "duration": map[string]int{"secs": 1, "nanos": 250000000}}}))
+	list, err := s.List(ListQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.Read(ReadQuery{ID: list.Sessions[0].ID, Filter: "trace"})
+	if err != nil || len(page.Events) != 2 {
+		t.Fatal(err, page)
+	}
+	e := page.Events[1]
+	if !page.Events[0].Deferred || !e.Deferred || e.Text != "" || e.CompletedAt == "" || e.DurationMS == nil || *e.DurationMS != 1250 {
+		t.Fatal(page.Events)
+	}
+}

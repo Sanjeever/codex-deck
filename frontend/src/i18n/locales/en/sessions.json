@@ -1,4 +1,10 @@
 {
+  "trace": "Waterfall",
+  "play": "Replay events",
+  "pause": "Pause replay",
+  "seek": "Event position",
+  "speed": "Replay speed",
+  "openEvent": "Open in activity",
   "matrix": "File history by turn",
   "loaded": "Loaded events only",
   "map": "Turn map",

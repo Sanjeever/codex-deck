@@ -8,7 +8,7 @@ import { copyToClipboard } from '../bridge/clipboard';
 import { Highlight, localTime } from './SessionText';
 const MarkdownMessage = lazy(() => import('./MarkdownMessage'));
 
-function activityLabel(event: SessionEvent) {
+export function activityLabel(event: SessionEvent) {
   if (event.kind === 'unknown') return t('sessions:unsupported');
   const action = event.action === 'Extension' ? event.name : event.action;
   switch (action) {

@@ -369,6 +369,34 @@
   width: 24px;
   padding: 0;
 }
+.trace-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 27%) 1fr 88px;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  height: 30px;
+  font-size: 12px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+}
+.trace-row[aria-pressed='true'] {
+  background: var(--secondary);
+  box-shadow: inset 2px 0 currentColor;
+}
+.trace-axis {
+  position: relative;
+  height: 100%;
+  background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 25%);
+}
+.trace-axis i {
+  position: absolute;
+  top: 11px;
+  height: 8px;
+  min-width: 6px;
+  margin-left: -3px;
+}
 .change-matrix {
   font-size: 12px;
   border-spacing: 3px;

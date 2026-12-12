@@ -563,7 +563,7 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 	ctx, done := s.beginRequest("detail", query.RequestID)
 	defer done()
 	page := ReadPage{Events: []Event{}, Turns: []Turn{}, Issues: []Issue{}}
-	if query.Filter != "" && query.Filter != "all" && query.Filter != "chat" && query.Filter != "error" && query.Filter != "changes" && query.Filter != "process" {
+	if query.Filter != "" && query.Filter != "all" && query.Filter != "chat" && query.Filter != "error" && query.Filter != "changes" && query.Filter != "process" && query.Filter != "trace" {
 		return page, msg.UnknownFilter.Err()
 	}
 	e, f, err := s.session(ctx, query.ID, true)
@@ -618,12 +618,15 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 		}
 	}
 	end := min(start+eventPageSize, len(indices))
+	if query.Filter == "trace" {
+		end = min(start+128, len(indices))
+	}
 	for _, index := range indices[start:end] {
 		if err := ctx.Err(); err != nil {
 			return page, err
 		}
 		event := e.doc.events[index]
-		if query.Lazy && event.Kind != "user" && event.Kind != "assistant" && event.ID != query.EventID && event.Action != "turn_aborted" {
+		if query.Filter == "trace" || (query.Lazy && event.Kind != "user" && event.Kind != "assistant" && event.ID != query.EventID && event.Action != "turn_aborted") {
 			event.Deferred = true
 			page.Events = append(page.Events, event.Event)
 			continue

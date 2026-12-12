@@ -453,6 +453,32 @@ it('输入期间和快速切换会话时丢弃过期结果', async () => {
   expect(screen.queryByText('过期正文')).toBeNull();
 });
 
+it('瀑布图按记录回放并可定位到原始事件', async () => {
+  api.ReadSession.mockResolvedValue(
+    detailPage('one', [
+      event(),
+      {
+        ...event('cmd', 'output', 'tool'),
+        name: 'check',
+        duration_ms: 350,
+        completed_at: '2026-10-13T08:00:00Z',
+      },
+    ]),
+  );
+  render(<Harness />);
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: '瀑布图' }));
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: '回放事件' }));
+  await flush(1500);
+  expect(screen.getByText('output')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '在活动中查看' }));
+  await flush();
+  expect(api.ReadSession.mock.calls.at(-1)?.[0]).toMatchObject({ filter: 'all', event_id: 'cmd' });
+});
+
 it('轮次地图使用完整轮次索引跳转并隐藏预览中的身份', async () => {
   const page = detailPage();
   Object.assign(page.turns[1], {

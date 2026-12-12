@@ -30,20 +30,21 @@ type Summary struct {
 }
 
 type Event struct {
-	Phase      string   `json:"phase,omitempty"`
-	Action     string   `json:"action,omitempty"`
-	DurationMS *int64   `json:"duration_ms,omitempty"`
-	ExitCode   *int     `json:"exit_code,omitempty"`
-	Changes    []Change `json:"changes,omitempty"`
-	Deferred   bool     `json:"deferred,omitempty"`
-	ID         string   `json:"id"`
-	Turn       int      `json:"turn"`
-	Kind       string   `json:"kind"`
-	Time       string   `json:"time,omitempty"`
-	Name       string   `json:"name,omitempty"`
-	Status     string   `json:"status,omitempty"`
-	Text       string   `json:"text"`
-	TextCursor int      `json:"text_cursor"`
+	Phase       string   `json:"phase,omitempty"`
+	Action      string   `json:"action,omitempty"`
+	DurationMS  *int64   `json:"duration_ms,omitempty"`
+	CompletedAt string   `json:"completed_at,omitempty"`
+	ExitCode    *int     `json:"exit_code,omitempty"`
+	Changes     []Change `json:"changes,omitempty"`
+	Deferred    bool     `json:"deferred,omitempty"`
+	ID          string   `json:"id"`
+	Turn        int      `json:"turn"`
+	Kind        string   `json:"kind"`
+	Time        string   `json:"time,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Status      string   `json:"status,omitempty"`
+	Text        string   `json:"text"`
+	TextCursor  int      `json:"text_cursor"`
 }
 
 type Turn struct {
