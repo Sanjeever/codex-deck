@@ -17,15 +17,15 @@ func isSubagent(source json.RawMessage) bool {
 }
 
 func readPreview(ctx context.Context, f *os.File, file string) (*document, error) {
-	return catalogEntry(ctx, f, file, true)
+	return catalogEntry(ctx, f, file, true, nil)
 }
 func readListEntry(ctx context.Context, f *os.File, file string) (*document, error) {
-	return catalogEntry(ctx, f, file, false)
+	return catalogEntry(ctx, f, file, false, nil)
 }
 
 // 预览只取首个明确请求和文件尾部时间。完整目录扫描按记录时间校正，
 // 工具关联、诊断、轮次统计留给详情，避免为列表建立事件索引。
-func catalogEntry(ctx context.Context, f *os.File, file string, preview bool) (*document, error) {
+func catalogEntry(ctx context.Context, f *os.File, file string, preview bool, metrics *collector) (*document, error) {
 	d := &document{summary: Summary{Models: []string{}}}
 	s := &d.summary
 	var latest time.Time
@@ -38,6 +38,26 @@ func catalogEntry(ctx context.Context, f *os.File, file string, preview bool) (*
 	var canonical bool
 	done := errors.New("preview complete")
 	decode := func(data []byte) (record, error) {
+		if metrics != nil {
+			var header struct {
+				Timestamp, Type string
+				Payload         *metricPayload
+			}
+			if err := json.Unmarshal(data, &header); err != nil {
+				return record{}, err
+			}
+			if header.Payload == nil {
+				return record{}, nil
+			}
+			metrics.observe(header.Type, header.Timestamp, header.Payload)
+			if canonical && s.ID != "" {
+				observe(header.Timestamp)
+				if m := header.Payload.Model; header.Type == "turn_context" && m != "" && !contains(s.Models, m) {
+					s.Models = append(s.Models, m)
+				}
+				return record{Type: header.Type}, nil
+			}
+		}
 		var row struct {
 			Type, Timestamp string
 			Payload         *struct {
@@ -81,6 +101,9 @@ func catalogEntry(ctx context.Context, f *os.File, file string, preview bool) (*
 				s.Project = p.Cwd
 				s.CreatedAt = validTime(p.Timestamp)
 				s.Subagent = isSubagent(p.Source)
+				if metrics != nil {
+					metrics.source(p.Source)
+				}
 			}
 		case "turn_context":
 			if p.Model != "" && !contains(s.Models, p.Model) {

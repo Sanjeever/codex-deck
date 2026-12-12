@@ -166,7 +166,11 @@ interface Backend {
   TitlebarDoubleClick(): Promise<void>;
   PrepareSessionResume(id: string): Promise<SessionResumePlan>;
   ListSessions(query: SessionListQuery): Promise<SessionListPage>;
-  CancelSessionRequest(scope: 'list' | 'detail' | 'find', requestID: number): Promise<void>;
+  SessionInsights(requestID: number): Promise<SessionInsights>;
+  CancelSessionRequest(
+    scope: 'list' | 'detail' | 'find' | 'insights',
+    requestID: number,
+  ): Promise<void>;
   ReadSession(query: SessionReadQuery): Promise<SessionReadPage>;
   FindSessionMatches(query: {
     id: string;
@@ -247,6 +251,24 @@ export interface SessionIssue {
   file: string;
   line?: number;
   message: string;
+}
+export interface SessionHour {
+  time: string;
+  model?: string;
+  requests?: number;
+  tokens?: number;
+  tools?: Record<string, number>;
+}
+export interface SessionStats {
+  session: SessionSummary;
+  parent?: string;
+  hours: SessionHour[];
+  undated?: number;
+}
+export interface SessionInsights {
+  sessions: SessionStats[];
+  issues: SessionIssue[];
+  missing: boolean;
 }
 export interface SessionResumePlan {
   command: string;

@@ -23,6 +23,13 @@ func (a *App) ListSessions(query sessions.ListQuery) (sessions.ListPage, error) 
 	}
 	return s.List(query)
 }
+func (a *App) SessionInsights(requestID uint64) (sessions.Insights, error) {
+	s, err := a.sessionReader()
+	if err != nil {
+		return sessions.Insights{}, err
+	}
+	return s.Insights(requestID)
+}
 func (a *App) ReadSession(query sessions.ReadQuery) (sessions.ReadPage, error) {
 	s, err := a.sessionReader()
 	if err != nil {

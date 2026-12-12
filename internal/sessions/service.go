@@ -28,6 +28,7 @@ const matchPageSize = 100
 const cachedDocuments = 8
 
 type entry struct {
+	stats    *SessionStats
 	preview  bool
 	path     string
 	info     fs.FileInfo
@@ -129,7 +130,7 @@ func (s *Service) label(path string) string {
 	return rel
 }
 
-func (s *Service) load(ctx context.Context, path string, needDocument, preview bool) (*entry, *os.File, error) {
+func (s *Service) load(ctx context.Context, path string, needDocument, preview, insights bool) (*entry, *os.File, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
@@ -146,13 +147,20 @@ func (s *Service) load(ctx context.Context, path string, needDocument, preview b
 	s.mu.Lock()
 	e := s.files[id]
 	s.mu.Unlock()
-	if e == nil || !sameVersion(e.info, info) || (needDocument && e.doc == nil) || (e.preview && !preview) {
+	if e == nil || !sameVersion(e.info, info) || (needDocument && e.doc == nil) || (e.preview && !preview) || (insights && e.stats == nil) {
 		read := readListEntry
 		if preview {
 			read = readPreview
 		}
 		if needDocument {
 			read = readDocument
+		}
+		var metrics *collector
+		if insights {
+			metrics = &collector{seen: map[string]bool{}, buckets: map[[2]string]int{}, stats: SessionStats{Hours: []Hour{}}}
+			read = func(ctx context.Context, f *os.File, file string) (*document, error) {
+				return catalogEntry(ctx, f, file, false, metrics)
+			}
 		}
 		d, readErr := read(ctx, f, s.label(path))
 		if readErr != nil {
@@ -174,6 +182,11 @@ func (s *Service) load(ctx context.Context, path string, needDocument, preview b
 		}
 		d.summary.ID = id
 		e = &entry{path: path, info: info, summary: d.summary, issues: d.issues, preview: preview}
+		if metrics != nil {
+			stats := metrics.stats
+			stats.Session = d.summary
+			e.stats = &stats
+		}
 		if needDocument {
 			e.doc = d
 		}
@@ -185,15 +198,22 @@ func (s *Service) load(ctx context.Context, path string, needDocument, preview b
 		return nil, nil, err
 	}
 	previous := s.files[id]
+	stats := e.stats
 	if previous != nil && sameVersion(previous.info, info) && (!needDocument || previous.doc != nil) && (!previous.preview || preview) {
 		e = previous
 	}
 	// Published entries are immutable; readers may still hold an evicted index.
 	updated := *e
+	if stats != nil {
+		updated.stats = stats
+	}
 	s.clock++
 	updated.used = s.clock
 	if previous != nil && sameVersion(previous.info, info) {
 		updated.revision = previous.revision
+		if updated.stats == nil {
+			updated.stats = previous.stats
+		}
 	} else {
 		updated.revision = strconv.FormatUint(s.clock, 10)
 	}
@@ -271,6 +291,10 @@ func newer(a, b string) bool {
 func (s *Service) List(query ListQuery) (ListPage, error) {
 	ctx, done := s.beginRequest("list", query.RequestID)
 	defer done()
+	return s.list(ctx, query, nil)
+}
+
+func (s *Service) list(ctx context.Context, query ListQuery, report *Insights) (ListPage, error) {
 	page := ListPage{Sessions: []Summary{}, Projects: []string{}, Dates: []string{}, Issues: []Issue{}, Source: s.root}
 	if err := ctx.Err(); err != nil {
 		return page, err
@@ -339,7 +363,7 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 		s.mu.Lock()
 		existing := s.files[id]
 		s.mu.Unlock()
-		if existing != nil && (existing.preview || !sameVersion(existing.info, info)) {
+		if existing != nil && (existing.preview || !sameVersion(existing.info, info) || report != nil && existing.stats == nil) {
 			existing = nil
 		}
 		files = append(files, source{path: path, info: info, entry: existing})
@@ -369,7 +393,7 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 					continue
 				}
 				var f *os.File
-				src.entry, f, src.err = s.load(ctx, src.path, false, page.Partial)
+				src.entry, f, src.err = s.load(ctx, src.path, false, page.Partial, report != nil)
 				if f != nil {
 					f.Close()
 				}
@@ -390,6 +414,10 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 		revisions = append(revisions, e.summary.ID+e.revision)
 		if len(e.issues) > 0 {
 			page.Issues = append(page.Issues, e.issues[0])
+		}
+		if report != nil {
+			report.Sessions = append(report.Sessions, *e.stats)
+			continue
 		}
 		for _, model := range e.summary.Models {
 			if !contains(page.Models, model) {
@@ -427,6 +455,9 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 		}
 	}
 	s.mu.Unlock()
+	if report != nil {
+		return page, nil
+	}
 	for project := range projects {
 		page.Projects = append(page.Projects, project)
 	}
@@ -544,7 +575,7 @@ func (s *Service) session(ctx context.Context, id string, needDocument bool) (*e
 	if e == nil {
 		return nil, nil, msg.SessionMissing.Err()
 	}
-	return s.load(ctx, e.path, needDocument, false)
+	return s.load(ctx, e.path, needDocument, false, false)
 }
 func filtered(event Event, filter string) bool {
 	switch filter {

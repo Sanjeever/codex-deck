@@ -32,7 +32,7 @@ func (s *Service) beginRequest(scope string, id uint64) (context.Context, func()
 }
 
 func (s *Service) CancelRequest(scope string, id uint64) error {
-	if scope != "list" && scope != "detail" && scope != "find" {
+	if scope != "list" && scope != "detail" && scope != "find" && scope != "insights" {
 		return msg.UnknownScope.Err()
 	}
 	s.mu.Lock()
