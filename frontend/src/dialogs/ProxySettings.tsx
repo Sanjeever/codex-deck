@@ -1,6 +1,8 @@
 import { t } from '../i18n';
 import { useState } from 'react';
-import { Button, Label, Radio, RadioGroup } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Label } from '../components/ui/label';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { backend, type NetworkConfig } from '../bridge/api';
 import type { RunOperation } from '../app/useDeckController';
 import { Field } from './DialogFrame';
@@ -46,19 +48,15 @@ export function ProxySettings({
         aria-label={t('settings:proxyMode')}
         orientation="horizontal"
         value={draft.mode}
-        isDisabled={!!busy}
-        onChange={(mode) => change({ ...draft, mode: mode as NetworkConfig['mode'] })}
+        disabled={!!busy}
+        onValueChange={(mode) => change({ ...draft, mode: mode as NetworkConfig['mode'] })}
         className="flex flex-wrap gap-x-5 gap-y-3"
       >
         {Object.entries(modes).map(([mode, label]) => (
-          <Radio key={mode} value={mode}>
-            <Radio.Content>
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
-              <Label>{label}</Label>
-            </Radio.Content>
-          </Radio>
+          <Label key={mode} className="flex gap-2 py-1">
+            <RadioGroupItem value={mode} />
+            <span>{label}</span>
+          </Label>
         ))}
       </RadioGroup>
       {draft.mode === 'custom' && (
@@ -97,13 +95,13 @@ export function ProxySettings({
         </>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="secondary" isDisabled={!!busy} onPress={test}>
+        <Button size="sm" variant="secondary" disabled={!!busy} onClick={test}>
           {t('settings:testConnection')}
         </Button>
         {tested?.config === configKey && (
           <p
             role={tested.error ? 'alert' : 'status'}
-            className={`text-xs ${tested.error ? 'text-danger' : 'text-muted'}`}
+            className={`text-xs ${tested.error ? 'text-destructive' : 'text-muted-foreground'}`}
           >
             {tested.error ||
               t('settings:connected', { value: unsaved ? t('settings:unsavedSuffix') : '' })}

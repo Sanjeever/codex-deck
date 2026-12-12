@@ -1,7 +1,8 @@
 import { t } from '../i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Spinner } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Spinner } from '../components/ui/spinner';
 import { Eye, EyeOff, RefreshCw, Settings } from 'lucide-react';
 import { IconButton } from './IconButton';
 import { privateText } from '../accounts/accounts';
@@ -63,7 +64,7 @@ export default function App() {
               size="sm"
               variant={workspace === 'accounts' ? 'secondary' : 'ghost'}
               aria-pressed={workspace === 'accounts'}
-              onPress={() => setWorkspace('accounts')}
+              onClick={() => setWorkspace('accounts')}
             >
               {t('accounts:title')}
             </Button>
@@ -71,7 +72,7 @@ export default function App() {
               size="sm"
               variant={workspace === 'sessions' ? 'secondary' : 'ghost'}
               aria-pressed={workspace === 'sessions'}
-              onPress={() => setWorkspace('sessions')}
+              onClick={() => setWorkspace('sessions')}
             >
               {t('common:sessions')}
             </Button>
@@ -82,8 +83,8 @@ export default function App() {
             label={t('common:privacy')}
             tooltip={privacy ? t('common:showIdentities') : t('common:hideIdentities')}
             aria-pressed={privacy}
-            isDisabled={!!busy || !state}
-            onPress={() => state && savePreferences({ ...state.preferences, privacy: !privacy })}
+            disabled={!!busy || !state}
+            onClick={() => state && savePreferences({ ...state.preferences, privacy: !privacy })}
           >
             {privacy ? <EyeOff size={17} /> : <Eye size={17} />}
           </IconButton>
@@ -97,11 +98,11 @@ export default function App() {
                   ? t('common:autoRefreshing')
                   : t('common:refresh')
             }
-            isDisabled={workspace === 'sessions' ? sessions.listLoading : !!busy || !state}
-            onPress={workspace === 'sessions' ? sessions.refresh : refresh}
+            disabled={workspace === 'sessions' ? sessions.listLoading : !!busy || !state}
+            onClick={workspace === 'sessions' ? sessions.refresh : refresh}
           >
             {workspace === 'accounts' && state?.auto_refreshing ? (
-              <Spinner size="sm" />
+              <Spinner />
             ) : (
               <RefreshCw size={16} />
             )}
@@ -113,15 +114,15 @@ export default function App() {
             }
             className="relative"
             aria-keyshortcuts="Control+, Meta+,"
-            isDisabled={!!busy || !state}
-            onPress={() => openSettings(state?.update.version ? 'about' : 'general')}
+            disabled={!!busy || !state}
+            onClick={() => openSettings(state?.update.version ? 'about' : 'general')}
           >
             <Settings size={17} />
             {state?.update.version && (
               <span
                 aria-label={t('common:updateAvailable')}
                 role="img"
-                className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-accent"
+                className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-ring"
               />
             )}
           </IconButton>
@@ -132,7 +133,7 @@ export default function App() {
         {state &&
           !dialog &&
           (automaticError || state.desktop_error || state.cli_error || state.backup.error) && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-danger">
+            <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-destructive">
               {automaticError && (
                 <ErrorDetails
                   label={t('common:autoError')}
@@ -160,8 +161,8 @@ export default function App() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  isDisabled={!!busy}
-                  onPress={() => openSettings('backup')}
+                  disabled={!!busy}
+                  onClick={() => openSettings('backup')}
                 >
                   {t('common:backupError')}
                 </Button>
@@ -170,17 +171,17 @@ export default function App() {
           )}
         {workspace === 'accounts' && !state && !busy && (loadError || automaticError) && (
           <div className="empty-state flex-col gap-4">
-            <p role="alert" className="max-w-lg text-sm text-danger break-all">
+            <p role="alert" className="max-w-lg text-sm text-destructive break-all">
               {safeText(loadError || automaticError)}
             </p>
-            <Button variant="secondary" onPress={() => void load()}>
+            <Button variant="secondary" onClick={() => void load()}>
               {t('common:reload')}
             </Button>
           </div>
         )}
         {busy && !dialog && (
-          <p role="status" className="mb-5 flex items-center gap-2 text-xs text-muted">
-            <Spinner size="sm" />
+          <p role="status" className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
+            <Spinner />
             {busy}
           </p>
         )}

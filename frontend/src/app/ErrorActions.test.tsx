@@ -1,6 +1,6 @@
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { toast } from '@heroui/react';
+import { toast } from '../notifications/Notifications';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAccount, createState } from '../test/fixtures';
 import App from './App';

@@ -1,6 +1,7 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { toast } from '@heroui/react';
+import { toast } from '../notifications/Notifications';
 import { afterEach, expect, it, vi } from 'vitest';
 import type {
   CLIProxyChange,
@@ -18,7 +19,7 @@ afterEach(() => {
 });
 const press = async (name: string, role: 'button' | 'tab' | 'radio' = 'button') => {
   await act(async () => {
-    fireEvent.click(screen.getByRole(role, { name }));
+    pressControl(screen.getByRole(role, { name }));
   });
 };
 const field = () => screen.getByLabelText('CLI 代理地址') as HTMLInputElement;

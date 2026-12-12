@@ -1,4 +1,5 @@
-import { Button, Tooltip } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import type { ComponentProps } from 'react';
 
 type Props = ComponentProps<typeof Button> & {
@@ -8,9 +9,13 @@ type Props = ComponentProps<typeof Button> & {
 
 export function IconButton({ label, tooltip, ...props }: Props) {
   return (
-    <Tooltip delay={400}>
-      <Button isIconOnly variant="ghost" size="sm" aria-label={label} {...props} />
-      <Tooltip.Content>{tooltip ?? label}</Tooltip.Content>
-    </Tooltip>
+    <TooltipProvider delayDuration={400}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={label} {...props} />
+        </TooltipTrigger>
+        <TooltipContent sideOffset={5}>{tooltip ?? label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { Copy } from 'lucide-react';
 import { IconButton } from '../app/IconButton';
 import { backend, type SessionEvent } from '../bridge/api';
@@ -114,14 +114,14 @@ export function TimelineEvent({
       <div className="session-copy-actions">
         {!tool && <strong>{event.kind === 'user' ? t('sessions:user') : 'Codex'}</strong>}
         {partial ? (
-          <Button size="sm" variant="ghost" isDisabled={loading || copying} onPress={copyFragment}>
+          <Button size="sm" variant="ghost" disabled={loading || copying} onClick={copyFragment}>
             {t('sessions:copyExcerpt')}
           </Button>
         ) : (
           <IconButton
             label={t('sessions:copyContent')}
-            isDisabled={loading || copying}
-            onPress={copyFragment}
+            disabled={loading || copying}
+            onClick={copyFragment}
           >
             <Copy size={14} />
           </IconButton>
@@ -130,8 +130,8 @@ export function TimelineEvent({
           <Button
             size="sm"
             variant="ghost"
-            isDisabled={loading || copying}
-            onPress={() => void copyFull()}
+            disabled={loading || copying}
+            onClick={() => void copyFull()}
           >
             {copying ? t('sessions:loadingContent') : t('sessions:copyFull')}
           </Button>
@@ -150,16 +150,16 @@ export function TimelineEvent({
           <Button
             size="sm"
             variant="ghost"
-            isDisabled={loading || fragment.start === 0}
-            onPress={() => setOffset(Math.max(0, fragment.start - 8192))}
+            disabled={loading || fragment.start === 0}
+            onClick={() => setOffset(Math.max(0, fragment.start - 8192))}
           >
             {t('sessions:previous')}
           </Button>
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={loading || !fragment.next}
-            onPress={() => setOffset(fragment.next)}
+            disabled={loading || !fragment.next}
+            onClick={() => setOffset(fragment.next)}
           >
             {t('sessions:next')}
           </Button>
@@ -168,7 +168,7 @@ export function TimelineEvent({
       {error && (
         <div role="alert">
           {safeText(error)}
-          <Button variant="ghost" size="sm" onPress={() => setAttempt((value) => value + 1)}>
+          <Button variant="ghost" size="sm" onClick={() => setAttempt((value) => value + 1)}>
             {t('sessions:retryExpand')}
           </Button>
         </div>

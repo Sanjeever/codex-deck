@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal } from '@heroui/react';
+import { Dialog as DialogRoot, DialogContent } from '../components/ui/dialog';
 import type {
   Account,
   AuthImportPreview,
@@ -87,26 +87,27 @@ export function DialogHost({ dialog, prepareCredit, ...props }: DialogHostProps)
   }
   const installing = dialog?.kind === 'update' && !!props.state.update.phase;
   return (
-    <Modal.Backdrop
-      isOpen={!!dialog}
+    <DialogRoot
+      open={!!dialog}
       onOpenChange={(open) => {
         if (!open) void props.onClose();
       }}
-      isDismissable={!props.busy && !installing}
-      isKeyboardDismissDisabled={installing || (!!props.busy && dialog?.kind !== 'login')}
     >
-      <Modal.Container
-        size={
-          dialog?.kind === 'resume'
-            ? 'md'
-            : dialog?.kind === 'credits' || dialog?.kind === 'backups'
-              ? 'lg'
-              : 'sm'
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className={
+          dialog?.kind === 'credits' || dialog?.kind === 'backups' ? 'sm:max-w-2xl' : 'sm:max-w-md'
         }
-        placement="center"
+        onInteractOutside={(e) => {
+          if (props.busy || installing) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (installing || (props.busy && dialog?.kind !== 'login')) e.preventDefault();
+        }}
       >
         {content}
-      </Modal.Container>
-    </Modal.Backdrop>
+      </DialogContent>
+    </DialogRoot>
   );
 }

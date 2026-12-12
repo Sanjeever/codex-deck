@@ -1,3 +1,4 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -34,7 +35,7 @@ let api: {
 let writeText: ReturnType<typeof vi.fn>;
 const press = async (name: string) => {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name }));
+    pressControl(screen.getByRole('button', { name }));
   });
 };
 
@@ -131,8 +132,10 @@ it('准备会话失败时不切换账号，切换失败保留选择并可重试'
     '账号需要重新登录',
   );
   expect(
-    (screen.getByRole('radio', { name: /target@example.test/ }) as HTMLInputElement).checked,
-  ).toBe(true);
+    (screen.getByRole('radio', { name: /target@example.test/ }) as HTMLElement).getAttribute(
+      'aria-checked',
+    ),
+  ).toBe('true');
   expect(screen.queryByRole('button', { name: '复制续接命令' })).toBeNull();
   await press('切换账号');
   expect(screen.getByRole('button', { name: '复制续接命令' })).toBeTruthy();

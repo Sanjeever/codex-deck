@@ -1,3 +1,4 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -108,7 +109,7 @@ it('会话菜单复制真实恢复命令，复制本轮使用全文并沿用隐�
   await flush();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
-  fireEvent.click(screen.getByRole('button', { name: '会话操作' }));
+  pressControl(screen.getByRole('button', { name: '会话操作' }));
   await flush();
   fireEvent.click(screen.getByRole('menuitem', { name: '复制恢复命令' }));
   await flush();
@@ -122,7 +123,7 @@ it('会话菜单复制真实恢复命令，复制本轮使用全文并沿用隐�
     event_id: 'e1',
   });
   expect(writeText).toHaveBeenLastCalledWith('## 第 1 轮\n\n### 你\n\n••••@•••• ••••••••');
-  fireEvent.click(screen.getByRole('button', { name: '会话操作' }));
+  pressControl(screen.getByRole('button', { name: '会话操作' }));
   await flush();
   fireEvent.click(screen.getByRole('menuitem', { name: '复制对话' }));
   await flush();
@@ -140,7 +141,7 @@ it('切换会话时取消旧对话复制，缺少真实 ID 时停用恢复命令
   await flush();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
-  fireEvent.click(screen.getByRole('button', { name: '会话操作' }));
+  pressControl(screen.getByRole('button', { name: '会话操作' }));
   await flush();
   expect(screen.getByRole('menuitem', { name: '复制恢复命令' }).getAttribute('aria-disabled')).toBe(
     'true',
@@ -359,7 +360,7 @@ it('会话内查找和轮次跳转可读取尚未展示的事件及长输出匹�
   await flush();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
-  fireEvent.click(screen.getByRole('button', { name: '跳到对话轮次' }));
+  pressControl(screen.getByRole('button', { name: '跳到对话轮次' }));
   await flush();
   fireEvent.click(screen.getByRole('menuitem', { name: '第 2 轮' }));
   await flush();

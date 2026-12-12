@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { copyToClipboard } from '../bridge/clipboard';
 
 export function ErrorDetails({
@@ -22,14 +22,14 @@ export function ErrorDetails({
         <p className="break-words">{message}</p>
         <div className="flex flex-wrap gap-2">
           {onAction && (
-            <Button size="sm" variant="secondary" isDisabled={!!busy} onPress={onAction}>
+            <Button size="sm" variant="secondary" disabled={!!busy} onClick={onAction}>
               {actionLabel}
             </Button>
           )}
           <Button
             size="sm"
             variant="ghost"
-            onPress={() => void copyToClipboard(message, t('common:errorInfo'))}
+            onClick={() => void copyToClipboard(message, t('common:errorInfo'))}
           >
             {t('common:copyError')}
           </Button>

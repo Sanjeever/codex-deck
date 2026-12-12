@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { backend, type NetworkConfig } from '../bridge/api';
 import type { RunOperation } from '../app/useDeckController';
 import type { useCLIProxyDraft } from './useCLIProxyDraft';
@@ -40,24 +40,24 @@ export function CLIProxySettings({
     <section aria-label={t('settings:cliProxy')} className="space-y-4">
       <h3 className="text-sm font-medium">{t('settings:cliProxy')}</h3>
       {proxy.error && (
-        <p role="alert" className="text-xs text-danger break-words">
+        <p role="alert" className="text-xs text-destructive break-words">
           {safeText(proxy.error)}
         </p>
       )}
       {!proxy.state ? (
-        <Button size="sm" variant="ghost" isDisabled={!!busy} onPress={proxy.read}>
+        <Button size="sm" variant="ghost" disabled={!!busy} onClick={proxy.read}>
           {t('settings:readCLI')}
         </Button>
       ) : (
         <>
-          <details className="text-xs text-muted">
+          <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer">{t('settings:configFile')}</summary>
             <p className="mt-2 break-all">{safeText(proxy.state.path)}</p>
           </details>
           {proxy.state.variables.length === 0 ? (
-            <p className="text-xs text-muted">{t('settings:noProxy')}</p>
+            <p className="text-xs text-muted-foreground">{t('settings:noProxy')}</p>
           ) : (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xs text-muted">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xs text-muted-foreground">
               {proxy.state.variables.map((variable, index) => (
                 <div key={index} className="contents">
                   <dt>{variable.key}</dt>
@@ -87,55 +87,50 @@ export function CLIProxySettings({
             />
           )}
           {!proxy.draft.remove && (
-            <p className="text-xs text-muted">{t('settings:bothProtocols')}</p>
+            <p className="text-xs text-muted-foreground">{t('settings:bothProtocols')}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="secondary"
-              isDisabled={
+              disabled={
                 !!busy ||
                 deckNetwork.mode !== 'custom' ||
                 !deckNetwork.url.trim() ||
                 !URL.canParse(deckNetwork.url.trim())
               }
-              onPress={reuse}
+              onClick={reuse}
             >
               {t('settings:useDeckProxy')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              isDisabled={!!busy || proxy.draft.remove || !proxy.draft.url.trim()}
-              onPress={test}
+              disabled={!!busy || proxy.draft.remove || !proxy.draft.url.trim()}
+              onClick={test}
             >
               {t('settings:testCLI')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              isDisabled={!!busy || proxy.draft.remove || proxy.state.variables.length === 0}
-              onPress={() => {
+              disabled={!!busy || proxy.draft.remove || proxy.state.variables.length === 0}
+              onClick={() => {
                 proxy.change({ url: '', remove: true });
                 setTested(null);
               }}
             >
               {t('settings:removeProxy')}
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              isDisabled={!!busy || proxy.dirty}
-              onPress={proxy.read}
-            >
+            <Button size="sm" variant="ghost" disabled={!!busy || proxy.dirty} onClick={proxy.read}>
               {t('settings:reload')}
             </Button>
             {proxy.dirty && (
               <Button
                 size="sm"
                 variant="ghost"
-                isDisabled={!!busy}
-                onPress={() => {
+                disabled={!!busy}
+                onClick={() => {
                   proxy.undo();
                   setTested(null);
                 }}
@@ -147,19 +142,21 @@ export function CLIProxySettings({
           {tested?.url === proxy.draft.url && !proxy.draft.remove && (
             <p
               role={tested.error ? 'alert' : 'status'}
-              className={`text-xs ${tested.error ? 'text-danger' : 'text-muted'}`}
+              className={`text-xs ${tested.error ? 'text-destructive' : 'text-muted-foreground'}`}
             >
               {tested.error ? safeText(tested.error) : t('settings:githubSuccess')}
             </p>
           )}
           {proxy.applied && (
-            <p role="status" className="text-xs text-muted">
+            <p role="status" className="text-xs text-muted-foreground">
               {t('settings:restartCLI')}
             </p>
           )}
         </>
       )}
-      {proxy.draft.remove && <p className="text-xs text-muted">{t('settings:environmentProxy')}</p>}
+      {proxy.draft.remove && (
+        <p className="text-xs text-muted-foreground">{t('settings:environmentProxy')}</p>
+      )}
     </section>
   );
 }

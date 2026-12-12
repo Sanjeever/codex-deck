@@ -1,6 +1,14 @@
 import { t } from '../i18n';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Button, Dropdown, Input, Spinner, TextField } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '../components/ui/dropdown-menu';
+import { Input } from '../components/ui/input';
+import { Spinner } from '../components/ui/spinner';
 import { ArrowDown, ArrowUp, Ellipsis, Info, Search, X } from 'lucide-react';
 import { IconButton } from '../app/IconButton';
 import { backend, type SessionMatchPage, type SessionSummary } from '../bridge/api';
@@ -173,7 +181,7 @@ export function SessionDetail({
               size="sm"
               variant="ghost"
               className="session-mobile-back"
-              onPress={() => {
+              onClick={() => {
                 b.setMobileDetail(false);
                 requestAnimationFrame(() => b.searchRef.current?.focus());
               }}
@@ -187,7 +195,7 @@ export function SessionDetail({
               <IconButton
                 label={t('sessions:infoTitle')}
                 aria-expanded={showInfo}
-                onPress={() => setShowInfo((value) => !value)}
+                onClick={() => setShowInfo((value) => !value)}
               >
                 <Info size={16} />
               </IconButton>
@@ -230,7 +238,7 @@ export function SessionDetail({
                   size="sm"
                   aria-pressed={b.filter === item.id}
                   className={b.filter === item.id ? 'is-active' : ''}
-                  onPress={() => b.setFilter(item.id)}
+                  onClick={() => b.setFilter(item.id)}
                 >
                   {item.label}
                 </Button>
@@ -241,81 +249,76 @@ export function SessionDetail({
                 <Button
                   size="sm"
                   variant="secondary"
-                  isDisabled={!session.resume_command || !session.project || !keyboardEnabled}
-                  onPress={() => onResume(session)}
+                  disabled={!session.resume_command || !session.project || !keyboardEnabled}
+                  onClick={() => onResume(session)}
                 >
                   {t('sessions:resume')}
                 </Button>
               )}
-              <Dropdown>
-                <Dropdown.Trigger
+              <DropdownMenu>
+                <DropdownMenuTrigger
                   aria-label={t('sessions:actions')}
                   className="row-menu"
-                  isDisabled={copying}
+                  disabled={copying}
                 >
                   <Ellipsis size={17} />
-                </Dropdown.Trigger>
-                <Dropdown.Popover>
-                  <Dropdown.Menu
-                    aria-label={t('sessions:actions')}
-                    onAction={(key) => {
-                      if (key === 'copy') void copy();
-                      else
-                        void copyToClipboard(session.resume_command!, t('sessions:resumeCommand'));
-                    }}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" aria-label={t('sessions:actions')}>
+                  <DropdownMenuItem
+                    onSelect={() => void copy()}
+                    disabled={!page || b.detailLoading}
                   >
-                    <Dropdown.Item id="copy" isDisabled={!page || b.detailLoading}>
-                      {t('sessions:copyConversation')}
-                    </Dropdown.Item>
-                    <Dropdown.Item id="resume" isDisabled={!session.resume_command}>
-                      <span title={session.resume_command || t('sessions:invalidID')}>
-                        {t('sessions:copyResume')}
-                      </span>
-                    </Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
+                    {t('sessions:copyConversation')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void copyToClipboard(session.resume_command!, t('sessions:resumeCommand'));
+                    }}
+                    disabled={!session.resume_command}
+                  >
+                    <span title={session.resume_command || t('sessions:invalidID')}>
+                      {t('sessions:copyResume')}
+                    </span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {b.filter !== 'chat' && (
                 <Button
                   size="sm"
                   variant="ghost"
                   className="session-expand"
-                  onPress={() => setExpanded((value) => !value)}
+                  onClick={() => setExpanded((value) => !value)}
                 >
                   {expanded ? t('sessions:collapseTools') : t('sessions:expandTools')}
                 </Button>
               )}
-              <Dropdown>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={t('sessions:jump')}
-                  isDisabled={!page?.turns.length}
-                >
-                  {t('sessions:turn')}
-                </Button>
-                <Dropdown.Popover>
-                  <Dropdown.Menu
-                    aria-label={t('sessions:turnList')}
-                    onAction={(key) => b.jump({ event_id: String(key), text_offset: 0 })}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t('sessions:jump')}
+                    disabled={!page?.turns.length}
                   >
-                    {page?.turns.map((turn) => (
-                      <Dropdown.Item
-                        key={turn.event_id}
-                        id={turn.event_id}
-                        textValue={t('sessions:turnTitle', { value: turn.number })}
-                      >
-                        {t('sessions:turnTitle', { value: turn.number })}
-                      </Dropdown.Item>
-                    ))}
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
+                    {t('sessions:turn')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" aria-label={t('sessions:turnList')}>
+                  {page?.turns.map((turn) => (
+                    <DropdownMenuItem
+                      key={turn.event_id}
+                      onSelect={() => b.jump({ event_id: turn.event_id, text_offset: 0 })}
+                    >
+                      {t('sessions:turnTitle', { value: turn.number })}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
               <IconButton
                 ref={findButton}
                 label={t('sessions:find')}
                 aria-expanded={showFind}
-                onPress={() => {
+                onClick={() => {
                   setShowFind((value) => !value);
                   if (showFind) setFindQuery('');
                 }}
@@ -326,51 +329,49 @@ export function SessionDetail({
           </div>
           {showFind && (
             <div className="session-find-bar">
-              <TextField
-                aria-label={t('sessions:findInSession')}
-                value={findQuery}
-                onChange={setFindQuery}
-              >
-                <div className="session-find-input">
-                  <Input
-                    placeholder={t('sessions:findPlaceholder')}
-                    autoComplete="off"
-                    autoFocus
-                    onKeyDown={(event) => {
-                      if (
-                        !active ||
-                        !keyboardEnabled ||
-                        event.altKey ||
-                        event.ctrlKey ||
-                        event.metaKey ||
-                        event.nativeEvent.isComposing
-                      )
-                        return;
-                      if (event.key === 'Escape') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setShowFind(false);
-                        setFindQuery('');
-                        findButton.current?.focus();
-                      } else if (event.key === 'Enter' && !finding && findQuery.trim()) {
-                        event.preventDefault();
-                        jumpMatch(event.shiftKey ? -1 : 1, false);
-                      }
-                    }}
-                  />
-                  {findQuery && (
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      variant="ghost"
-                      aria-label={t('sessions:clearFind')}
-                      onPress={() => setFindQuery('')}
-                    >
-                      <X size={14} />
-                    </Button>
-                  )}
-                </div>
-              </TextField>
+              <div className="session-find-input">
+                <Input
+                  aria-label={t('sessions:findInSession')}
+                  value={findQuery}
+                  onChange={(e) => setFindQuery(e.target.value)}
+
+                  placeholder={t('sessions:findPlaceholder')}
+                  autoComplete="off"
+                  autoFocus
+                  onKeyDown={(event) => {
+                    if (
+                      !active ||
+                      !keyboardEnabled ||
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.nativeEvent.isComposing
+                    )
+                      return;
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setShowFind(false);
+                      setFindQuery('');
+                      findButton.current?.focus();
+                    } else if (event.key === 'Enter' && !finding && findQuery.trim()) {
+                      event.preventDefault();
+                      jumpMatch(event.shiftKey ? -1 : 1, false);
+                    }
+                  }}
+                />
+                {findQuery && (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t('sessions:clearFind')}
+                    onClick={() => setFindQuery('')}
+                  >
+                    <X size={14} />
+                  </Button>
+                )}
+              </div>
+
               {findQuery.trim() && (
                 <div className="session-find-matches">
                   <span role="status">
@@ -381,22 +382,20 @@ export function SessionDetail({
                         : t('sessions:noMatches')}
                   </span>
                   <Button
-                    isIconOnly
-                    size="sm"
+                    size="icon-sm"
                     variant="ghost"
                     aria-label={t('sessions:previousMatch')}
-                    isDisabled={finding || !matches?.matches.length}
-                    onPress={() => jumpMatch(-1)}
+                    disabled={finding || !matches?.matches.length}
+                    onClick={() => jumpMatch(-1)}
                   >
                     <ArrowUp size={15} />
                   </Button>
                   <Button
-                    isIconOnly
-                    size="sm"
+                    size="icon-sm"
                     variant="ghost"
                     aria-label={t('sessions:nextMatch')}
-                    isDisabled={finding || (!matches?.matches.length && !matches?.next_cursor)}
-                    onPress={() => jumpMatch(1)}
+                    disabled={finding || (!matches?.matches.length && !matches?.next_cursor)}
+                    onClick={() => jumpMatch(1)}
                   >
                     <ArrowDown size={15} />
                   </Button>
@@ -407,7 +406,7 @@ export function SessionDetail({
           <div className="session-timeline">
             {copying && (
               <p role="status" className="session-loading">
-                <Spinner size="sm" />
+                <Spinner />
                 {t('sessions:readingConversation')}
               </p>
             )}
@@ -419,7 +418,7 @@ export function SessionDetail({
             {findError && (
               <div role="alert" className="session-error">
                 {safeText(findError)}
-                <Button size="sm" variant="ghost" onPress={() => void find()}>
+                <Button size="sm" variant="ghost" onClick={() => void find()}>
                   {t('sessions:retryFind')}
                 </Button>
               </div>
@@ -427,14 +426,14 @@ export function SessionDetail({
             {b.detailError && (
               <div role="alert" className="session-error">
                 {safeText(b.detailError)}
-                <Button size="sm" variant="secondary" onPress={() => void b.loadDetail()}>
+                <Button size="sm" variant="secondary" onClick={() => void b.loadDetail()}>
                   {t('sessions:retryDetails')}
                 </Button>
               </div>
             )}
             {b.detailLoading && (
               <p role="status" className="session-loading">
-                <Spinner size="sm" />
+                <Spinner />
                 {t('sessions:loadingRecords')}
               </p>
             )}
@@ -466,8 +465,8 @@ export function SessionDetail({
                     <Button
                       size="sm"
                       variant="ghost"
-                      isDisabled={copying || b.detailLoading}
-                      onPress={() => void copy(number)}
+                      disabled={copying || b.detailLoading}
+                      onClick={() => void copy(number)}
                     >
                       {t('sessions:copyTurn')}
                     </Button>
@@ -488,8 +487,8 @@ export function SessionDetail({
               <Button
                 size="sm"
                 variant="secondary"
-                isDisabled={b.detailLoading}
-                onPress={() => void b.loadDetail('', true)}
+                disabled={b.detailLoading}
+                onClick={() => void b.loadDetail('', true)}
               >
                 {t('sessions:loadMore')}
               </Button>

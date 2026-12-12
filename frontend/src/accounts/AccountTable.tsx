@@ -1,6 +1,13 @@
 import { t } from '../i18n';
 import { useEffect, useState, type RefObject } from 'react';
-import { Button, Dropdown, Input, Meter, TextField } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '../components/ui/dropdown-menu';
+import { Input } from '../components/ui/input';
 import { ChevronDown, Ellipsis } from 'lucide-react';
 import type { Account, QuotaWindow } from '../bridge/api';
 import { ErrorDetails } from '../app/ErrorDetails';
@@ -63,51 +70,45 @@ export function AccountTable({
   const visible = visibleAccounts(accounts, query, sort, now, filter, privacy, threshold);
   const addAccount = (
     <div className="flex items-center gap-1">
-      <Button size="sm" aria-keyshortcuts="Control+n Meta+n" isDisabled={!!busy} onPress={onAdd}>
+      <Button size="sm" aria-keyshortcuts="Control+n Meta+n" disabled={!!busy} onClick={onAdd}>
         <span title={t('common:addShortcut')}>{t('accounts:addAccount')}</span>
       </Button>
-      <Dropdown>
-        <Dropdown.Trigger
+      <DropdownMenu>
+        <DropdownMenuTrigger
           aria-label={t('common:addMethods')}
-          isDisabled={!!busy}
+          disabled={!!busy}
           className="row-menu"
         >
           {!accounts.length && t('common:import')}
           <ChevronDown size={15} />
-        </Dropdown.Trigger>
-        <Dropdown.Popover>
-          <Dropdown.Menu
-            aria-label={t('common:addMethods')}
-            onAction={(key) => (key === 'import' ? onImport() : onAdd())}
-          >
-            <Dropdown.Item id="login">{t('common:browserLogin')}</Dropdown.Item>
-            <Dropdown.Item id="import">{t('common:importAuth')}</Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label={t('common:addMethods')}>
+          <DropdownMenuItem onSelect={onAdd}>{t('common:browserLogin')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onImport}>{t('common:importAuth')}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
   if (accounts.length === 0) return <div className="empty-state">{addAccount}</div>;
   return (
     <>
       <div className="account-toolbar">
-        <TextField
+        <Input
           value={query}
-          onChange={onQuery}
+          onChange={(e) => onQuery(e.target.value)}
           aria-label={t('accounts:search')}
           className="max-w-64"
-        >
-          <Input
-            ref={searchRef}
-            placeholder={t('accounts:search')}
-            autoComplete="off"
-            title={t('accounts:searchShortcut')}
-            aria-keyshortcuts="Control+f Meta+f"
-          />
-        </TextField>
+
+          ref={searchRef}
+          placeholder={t('accounts:search')}
+          autoComplete="off"
+          title={t('accounts:searchShortcut')}
+          aria-keyshortcuts="Control+f Meta+f"
+        />
+
         <div className="flex flex-wrap items-center gap-2">
-          <Dropdown>
-            <Dropdown.Trigger className="sort-trigger" aria-label={t('accounts:filter')}>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="sort-trigger" aria-label={t('accounts:filter')}>
               {
                 {
                   all: t('accounts:all'),
@@ -116,23 +117,22 @@ export function AccountTable({
                 }[filter]
               }{' '}
               ▾
-            </Dropdown.Trigger>
-            <Dropdown.Popover>
-              <Dropdown.Menu
-                aria-label={t('accounts:filter')}
-                selectionMode="single"
-                selectedKeys={[filter]}
-                onAction={(key) => setFilter(String(key) as AccountFilter)}
-              >
-                <Dropdown.Item id="all">{t('accounts:all')}</Dropdown.Item>
-                <Dropdown.Item id="low">{t('accounts:low')}</Dropdown.Item>
-                <Dropdown.Item id="auth">{t('accounts:signInRequired')}</Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-          <Dropdown>
-            <Dropdown.Trigger
-              isDisabled={!!busy}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" aria-label={t('accounts:filter')}>
+              <DropdownMenuItem onSelect={() => setFilter('all')}>
+                {t('accounts:all')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setFilter('low')}>
+                {t('accounts:low')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setFilter('auth')}>
+                {t('accounts:signInRequired')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={!!busy}
               className="sort-trigger"
               aria-label={t('accounts:sort')}
             >
@@ -145,32 +145,35 @@ export function AccountTable({
                 } as Record<string, string>
               )[sort] || t('accounts:defaultSort')}{' '}
               ▾
-            </Dropdown.Trigger>
-            <Dropdown.Popover>
-              <Dropdown.Menu
-                aria-label={t('accounts:sort')}
-                selectionMode="single"
-                selectedKeys={[sort || 'default']}
-                onAction={(key) => onSort(String(key) === 'default' ? '' : String(key))}
-              >
-                <Dropdown.Item id="default">{t('accounts:defaultSort')}</Dropdown.Item>
-                <Dropdown.Item id="name">{t('accounts:name')}</Dropdown.Item>
-                <Dropdown.Item id="quota">{t('accounts:combinedQuota')}</Dropdown.Item>
-                <Dropdown.Item id="five_hour">{t('accounts:shortQuota')}</Dropdown.Item>
-                <Dropdown.Item id="weekly">{t('accounts:weeklyQuota')}</Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" aria-label={t('accounts:sort')}>
+              <DropdownMenuItem onSelect={() => onSort('')}>
+                {t('accounts:defaultSort')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onSort('name')}>
+                {t('accounts:name')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onSort('quota')}>
+                {t('accounts:combinedQuota')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onSort('five_hour')}>
+                {t('accounts:shortQuota')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onSort('weekly')}>
+                {t('accounts:weeklyQuota')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {addAccount}
         </div>
       </div>
       {visible.length === 0 && (
-        <div className="py-12 text-center text-muted">
+        <div className="py-12 text-center text-muted-foreground">
           <p>{t('accounts:noMatch')}</p>
           <Button
             size="sm"
             variant="ghost"
-            onPress={() => {
+            onClick={() => {
               setFilter('all');
               onQuery('');
             }}
@@ -237,11 +240,14 @@ function AccountRow({
           {account.current && <span className="current-tag">{t('accounts:current')}</span>}
         </div>
         {account.alias && account.email && (
-          <p className="mt-1 text-xs text-muted break-all">
+          <p className="mt-1 text-xs text-muted-foreground break-all">
             {privacy ? '••••@••••' : account.email}
           </p>
         )}
-        <p className="mt-1 text-xs text-muted" title={workspaceName(account.account_id, privacy)}>
+        <p
+          className="mt-1 text-xs text-muted-foreground"
+          title={workspaceName(account.account_id, privacy)}
+        >
           {t('accounts:workspace')} {workspaceName(account.account_id, privacy).slice(0, 12)}
         </p>
         {account.auth_error && (
@@ -272,7 +278,10 @@ function AccountRow({
           />
         )}
         {account.usage && (
-          <p className="mt-2 text-[11px] text-muted" title={dateTime(account.usage.queried_at)}>
+          <p
+            className="mt-2 text-[11px] text-muted-foreground"
+            title={dateTime(account.usage.queried_at)}
+          >
             {stale ? t('accounts:stale') : account.usage_error ? t('accounts:cached') : ''}
             {updatedAgo(account.usage.queried_at, now)}
           </p>
@@ -292,8 +301,8 @@ function AccountRow({
           size="sm"
           variant="ghost"
           className="px-0"
-          isDisabled={!!busy}
-          onPress={() => onAction('credits', account)}
+          disabled={!!busy}
+          onClick={() => onAction('credits', account)}
         >
           {count == null ? t('common:unknown') : t('accounts:creditCount', { count })}
         </Button>
@@ -304,39 +313,51 @@ function AccountRow({
             <Button
               size="sm"
               variant="secondary"
-              isDisabled={!!busy}
-              onPress={() => onAction('switch', account)}
+              disabled={!!busy}
+              onClick={() => onAction('switch', account)}
             >
               {t('accounts:switch')}
             </Button>
           )}
-          <Dropdown>
-            <Dropdown.Trigger
+          <DropdownMenu>
+            <DropdownMenuTrigger
               aria-label={t('accounts:actionsFor', { name })}
-              isDisabled={!!busy}
+              disabled={!!busy}
               className="row-menu"
             >
               <Ellipsis size={17} />
-            </Dropdown.Trigger>
-            <Dropdown.Popover>
-              <Dropdown.Menu
-                aria-label={t('accounts:menu')}
-                onAction={(key) => onAction(String(key), account)}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" aria-label={t('accounts:menu')}>
+              <DropdownMenuItem onSelect={() => onAction('alias', account)}>
+                {t('accounts:editAlias')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onAction('login', account)}>
+                {t('accounts:signInAgain')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onAction('refresh', account)}>
+                {t('accounts:refreshUsage')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onAction('credits', account)}>
+                {t('accounts:creditDetails')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => onAction('consume', account)}
+                disabled={count === 0 && !pending}
               >
-                <Dropdown.Item id="alias">{t('accounts:editAlias')}</Dropdown.Item>
-                <Dropdown.Item id="login">{t('accounts:signInAgain')}</Dropdown.Item>
-                <Dropdown.Item id="refresh">{t('accounts:refreshUsage')}</Dropdown.Item>
-                <Dropdown.Item id="credits">{t('accounts:creditDetails')}</Dropdown.Item>
-                <Dropdown.Item id="consume" isDisabled={count === 0 && !pending}>
-                  {pending ? t('accounts:retryCredit') : t('accounts:useCredit')}
-                </Dropdown.Item>
-                <Dropdown.Item id="export">{t('accounts:exportAuth')}</Dropdown.Item>
-                <Dropdown.Item id="delete" variant="danger" isDisabled={account.current}>
-                  {t('accounts:delete')}
-                </Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+                {pending ? t('accounts:retryCredit') : t('accounts:useCredit')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onAction('export', account)}>
+                {t('accounts:exportAuth')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => onAction('delete', account)}
+                variant="destructive"
+                disabled={account.current}
+              >
+                {t('accounts:delete')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </td>
     </tr>
@@ -354,27 +375,30 @@ function Quota({
   now: number;
   threshold: number;
 }) {
-  if (!value) return <span className="text-muted">{t('common:unknown')}</span>;
+  if (!value) return <span className="text-muted-foreground">{t('common:unknown')}</span>;
   const percent = Math.round(value.remaining_percent * 10) / 10;
   return (
     <div className="quota">
-      <Meter
+      <div className="flex justify-end tabular-nums text-sm">{percent}%</div>
+      <div
+        role="meter"
         aria-label={t('accounts:remaining', {
           label,
           detail: value.remaining_percent <= threshold ? t('accounts:lowSuffix') : '',
         })}
-        value={percent}
-        minValue={0}
-        maxValue={100}
-        className="gap-2"
-        size="sm"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="mt-2 h-1 rounded-full bg-secondary overflow-hidden"
       >
-        <Meter.Output className="tabular-nums text-sm">{percent}%</Meter.Output>
-        <Meter.Track className="h-1">
-          <Meter.Fill className={value.remaining_percent <= threshold ? 'quota-low' : ''} />
-        </Meter.Track>
-      </Meter>
-      <p className="mt-2 text-xs text-muted" title={dateTime(value.reset_at)}>
+        <div
+          className={
+            value.remaining_percent <= threshold ? 'quota-low h-full' : 'bg-foreground h-full'
+          }
+          style={{ width: percent + '%' }}
+        />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground" title={dateTime(value.reset_at)}>
         {recoveryText(value.reset_at, now)}
       </p>
     </div>

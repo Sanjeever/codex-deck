@@ -1,6 +1,8 @@
 import { t } from '../i18n';
 import { useRef, type KeyboardEvent } from 'react';
-import { Button, Input, Spinner, TextField } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Spinner } from '../components/ui/spinner';
 import { X } from 'lucide-react';
 import { groupBy, Highlight, projectLabel, localDate, localTime, ReadIssues } from './SessionText';
 import type { SessionBrowserController } from './useSessionBrowser';
@@ -44,54 +46,51 @@ export function SessionList({
   return (
     <section className="session-browser" aria-label={t('sessions:list')}>
       <div className="session-browser-controls">
-        <TextField
-          aria-label={t('sessions:search')}
-          value={b.search}
-          onChange={b.setSearch}
-          className="session-search-field"
-        >
-          <div className="session-search">
-            <span aria-hidden="true">⌕</span>
-            <Input
-              ref={b.searchRef}
-              placeholder={t('sessions:searchPlaceholder')}
-              autoComplete="off"
-              aria-keyshortcuts="Control+f Meta+f Control+k Meta+k"
-              onKeyDown={(event) => {
-                if (
-                  keyboardEnabled &&
-                  event.key === 'ArrowDown' &&
-                  !event.altKey &&
-                  !event.ctrlKey &&
-                  !event.metaKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  const item =
-                    list.current?.querySelector<HTMLButtonElement>(
-                      '.session-list-item[aria-pressed="true"]',
-                    ) ?? list.current?.querySelector<HTMLButtonElement>('.session-list-item');
-                  if (item) {
-                    event.preventDefault();
-                    item.focus();
-                  }
+        <div className="session-search">
+          <span aria-hidden="true">⌕</span>
+          <Input
+            aria-label={t('sessions:search')}
+            value={b.search}
+            onChange={(e) => b.setSearch(e.target.value)}
+
+            ref={b.searchRef}
+            placeholder={t('sessions:searchPlaceholder')}
+            autoComplete="off"
+            aria-keyshortcuts="Control+f Meta+f Control+k Meta+k"
+            onKeyDown={(event) => {
+              if (
+                keyboardEnabled &&
+                event.key === 'ArrowDown' &&
+                !event.altKey &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                const item =
+                  list.current?.querySelector<HTMLButtonElement>(
+                    '.session-list-item[aria-pressed="true"]',
+                  ) ?? list.current?.querySelector<HTMLButtonElement>('.session-list-item');
+                if (item) {
+                  event.preventDefault();
+                  item.focus();
                 }
-              }}
-            />
-            {b.search ? (
-              <Button
-                isIconOnly
-                size="sm"
-                variant="ghost"
-                aria-label={t('sessions:clearSearch')}
-                onPress={() => b.setSearch('')}
-              >
-                <X size={14} />
-              </Button>
-            ) : (
-              <kbd>⌘ / Ctrl F</kbd>
-            )}
-          </div>
-        </TextField>
+              }
+            }}
+          />
+          {b.search ? (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t('sessions:clearSearch')}
+              onClick={() => b.setSearch('')}
+            >
+              <X size={14} />
+            </Button>
+          ) : (
+            <kbd>⌘ / Ctrl F</kbd>
+          )}
+        </div>
+
         <div className="session-filters">
           <label className="session-filter">
             <select
@@ -134,14 +133,14 @@ export function SessionList({
         {b.listError && (
           <div className="session-no-results">
             <p role="alert">{safeText(b.listError)}</p>
-            <Button variant="secondary" size="sm" onPress={() => void b.loadList()}>
+            <Button variant="secondary" size="sm" onClick={() => void b.loadList()}>
               {t('settings:retryRead')}
             </Button>
           </div>
         )}
         {b.listLoading && (
           <p role="status" className="session-loading">
-            <Spinner size="sm" />
+            <Spinner />
             {t('sessions:loading')}
           </p>
         )}
@@ -158,7 +157,7 @@ export function SessionList({
               <Button
                 variant="secondary"
                 size="sm"
-                onPress={() => {
+                onClick={() => {
                   b.setSearch('');
                   b.setProject('');
                   b.setDate('');
@@ -167,7 +166,7 @@ export function SessionList({
                 {t('accounts:clearFilters')}
               </Button>
             ) : (
-              <Button variant="secondary" size="sm" onPress={b.refresh}>
+              <Button variant="secondary" size="sm" onClick={b.refresh}>
                 {t('common:refresh')}
               </Button>
             )}
@@ -211,8 +210,8 @@ export function SessionList({
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={b.listLoading}
-            onPress={() => void b.loadList(true)}
+            disabled={b.listLoading}
+            onClick={() => void b.loadList(true)}
           >
             {t('sessions:moreSessions')}
           </Button>

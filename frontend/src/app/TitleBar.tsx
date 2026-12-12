@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { backend } from '../bridge/api';
 import { t, errorText } from '../i18n';
 import { notify } from '../notifications/Notifications';
@@ -71,9 +71,9 @@ export function TitleBar({ children }: { children: ReactNode }) {
         <div className="window-controls" role="group" aria-label={t('common:windowControls')}>
           <Button
             variant="ghost"
-            isIconOnly
+            size="icon-sm"
             aria-label={t('common:minimize')}
-            onPress={() => runtime.WindowMinimise()}
+            onClick={() => runtime.WindowMinimise()}
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
               <path d="M1 6.5h10" />
@@ -81,9 +81,9 @@ export function TitleBar({ children }: { children: ReactNode }) {
           </Button>
           <Button
             variant="ghost"
-            isIconOnly
+            size="icon-sm"
             aria-label={maximizeLabel}
-            onPress={() => runtime.WindowToggleMaximise()}
+            onClick={() => runtime.WindowToggleMaximise()}
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
               <path d={maximized ? 'M1.5 3.5h7v7h-7z M3.5 3.5v-2h7v7h-2' : 'M1.5 1.5h9v9h-9z'} />
@@ -92,9 +92,9 @@ export function TitleBar({ children }: { children: ReactNode }) {
           <Button
             className="window-close"
             variant="ghost"
-            isIconOnly
+            size="icon-sm"
             aria-label={t('common:closeWindow')}
-            onPress={() => runtime.Quit()}
+            onClick={() => runtime.Quit()}
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
               <path d="m1.5 1.5 9 9m0-9-9 9" />

@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { useState } from 'react';
-import { Button, Spinner } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Spinner } from '../components/ui/spinner';
 import { backend, type Account } from '../bridge/api';
 import { accountName, workspaceName } from '../accounts/accounts';
 import { notify } from '../notifications/Notifications';
@@ -19,7 +20,7 @@ export function AccountDialogs({
       return (
         <DialogFrame title={t('common:browserLogin')} busy="" onClose={onClose}>
           <div className="flex items-center gap-3 py-5">
-            <Spinner size="sm" />
+            <Spinner />
             <span>{t('accounts:authorizing')}</span>
           </div>
         </DialogFrame>
@@ -34,8 +35,8 @@ export function AccountDialogs({
           onClose={onClose}
           actions={
             <Button
-              isDisabled={!!busy}
-              onPress={() =>
+              disabled={!!busy}
+              onClick={() =>
                 void run(
                   t('accounts:importing'),
                   () => backend().ConfirmAuthImport(dialog.preview.id),
@@ -50,7 +51,7 @@ export function AccountDialogs({
           <p>
             {t('accounts:update', { name: accountName(dialog.preview, state.preferences.privacy) })}
           </p>
-          <p className="text-xs text-muted break-all">
+          <p className="text-xs text-muted-foreground break-all">
             {t('accounts:workspace')}{' '}
             {workspaceName(dialog.preview.account_id, state.preferences.privacy)}
           </p>
@@ -64,8 +65,8 @@ export function AccountDialogs({
           onClose={onClose}
           actions={
             <Button
-              isDisabled={!!busy}
-              onPress={() =>
+              disabled={!!busy}
+              onClick={() =>
                 void run(
                   t('accounts:exporting'),
                   () => backend().ExportAuth(dialog.account.id),
@@ -82,7 +83,7 @@ export function AccountDialogs({
           <p>
             {t('accounts:export', { name: accountName(dialog.account, state.preferences.privacy) })}
           </p>
-          <p className="text-xs text-muted break-all">
+          <p className="text-xs text-muted-foreground break-all">
             {t('accounts:workspace')}{' '}
             {workspaceName(dialog.account.account_id, state.preferences.privacy)}
           </p>
@@ -98,9 +99,9 @@ export function AccountDialogs({
           onClose={onClose}
           actions={
             <Button
-              variant="danger"
-              isDisabled={!!busy || account.current}
-              onPress={() =>
+              variant="destructive"
+              disabled={!!busy || account.current}
+              onClick={() =>
                 void run(
                   t('accounts:deleting'),
                   () => backend().Delete(dialog.account.id),
@@ -130,8 +131,8 @@ export function AccountDialogs({
           onClose={onClose}
           actions={
             <Button
-              isDisabled={!!busy}
-              onPress={() =>
+              disabled={!!busy}
+              onClick={() =>
                 void run(
                   t('accounts:switching'),
                   () => backend().Switch(dialog.account.id, true),
@@ -178,8 +179,8 @@ function AliasDialog({
       onClose={onClose}
       actions={
         <Button
-          isDisabled={!!busy}
-          onPress={() =>
+          disabled={!!busy}
+          onClick={() =>
             void run(
               t('common:saving'),
               () => backend().Rename(account.id, alias),

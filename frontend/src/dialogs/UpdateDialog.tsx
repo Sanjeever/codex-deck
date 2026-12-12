@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { lazy, Suspense, type MouseEvent } from 'react';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { backend } from '../bridge/api';
 import { DialogFrame } from './DialogFrame';
 import type { DialogProps } from './DialogHost';
@@ -34,13 +34,13 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
       closeLabel={t('common:close')}
       actions={
         downloading ? (
-          <Button variant="secondary" onPress={() => void backend().CancelUpdate()}>
+          <Button variant="secondary" onClick={() => void backend().CancelUpdate()}>
             {t('update:cancelDownload')}
           </Button>
         ) : (
           <Button
-            isDisabled={!!busy || !!update.phase || state.build_info.development}
-            onPress={() => void run(t('update:preparing'), () => backend().InstallUpdate())}
+            disabled={!!busy || !!update.phase || state.build_info.development}
+            onClick={() => void run(t('update:preparing'), () => backend().InstallUpdate())}
           >
             {t('update:install')}
           </Button>
@@ -50,12 +50,12 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
       <p className="text-sm">
         v{state.build_info.version} → v{update.version}
       </p>
-      <p className="text-xs text-muted">{t('update:restart')}</p>
+      <p className="text-xs text-muted-foreground">{t('update:restart')}</p>
       <section aria-label={t('update:releaseNotes')} className="release-notes">
         {update.notes.trim() ? (
           <Suspense
             fallback={
-              <p role="status" className="text-muted">
+              <p role="status" className="text-muted-foreground">
                 {t('update:loadingNotes')}
               </p>
             }
@@ -80,11 +80,11 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
             </Markdown>
           </Suspense>
         ) : (
-          <p className="text-muted">{t('update:noNotes')}</p>
+          <p className="text-muted-foreground">{t('update:noNotes')}</p>
         )}
       </section>
       {update.error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm text-destructive">
           {update.error}
         </p>
       )}

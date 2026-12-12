@@ -1,6 +1,10 @@
 import { t } from '../i18n';
 import type { ReactNode } from 'react';
-import { Button, Input, Label, Modal, Spinner, TextField } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
+import { Spinner } from '../components/ui/spinner';
 
 interface DialogFrameProps {
   title: string;
@@ -20,26 +24,26 @@ export function DialogFrame({
   closeLabel = t('common:cancel'),
 }: DialogFrameProps) {
   return (
-    <Modal.Dialog>
-      <Modal.Header>
-        <Modal.Heading>{title}</Modal.Heading>
-      </Modal.Header>
-      <Modal.Body className="space-y-4">
+    <>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-4 overflow-y-auto min-h-0">
         {children}
         {busy && (
-          <p role="status" className="flex items-center gap-2 text-xs text-muted">
-            <Spinner size="sm" />
+          <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Spinner />
             {busy}
           </p>
         )}
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="tertiary" isDisabled={!!busy} onPress={() => void onClose()}>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" disabled={!!busy} onClick={() => void onClose()}>
           {closeLabel}
         </Button>
         {actions}
-      </Modal.Footer>
-    </Modal.Dialog>
+      </DialogFooter>
+    </>
   );
 }
 
@@ -59,9 +63,17 @@ export function Field({
   placeholder?: string;
 }) {
   return (
-    <TextField value={value} onChange={onChange} isDisabled={disabled} className="w-full">
-      <Label>{label}</Label>
-      <Input type={type} placeholder={placeholder} autoComplete="off" spellCheck={false} />
-    </TextField>
+    <Label className="grid w-full gap-2">
+      {label}
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        type={type}
+        placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+      />
+    </Label>
   );
 }

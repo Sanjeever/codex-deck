@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { backend, type Account } from '../bridge/api';
 import {
   accountName,
@@ -34,8 +34,8 @@ export function CreditDialogs({
         onClose={onClose}
         actions={
           <Button
-            isDisabled={!!busy}
-            onPress={() => {
+            disabled={!!busy}
+            onClick={() => {
               setDialog({ ...dialog, request: { ...dialog.request, started: true } });
               void run(
                 t('accounts:redeeming'),
@@ -68,7 +68,7 @@ export function CreditDialogs({
       >
         <div className="space-y-2">
           <p>{t('accounts:forAccount', { name: accountName(dialog.account, privacy) })}</p>
-          <p className="text-xs text-muted break-all">
+          <p className="text-xs text-muted-foreground break-all">
             {dialog.account.alias && `${privacy ? '••••@••••' : dialog.account.email} · `}
             {t('accounts:workspace')} {workspaceName(dialog.account.account_id, privacy)}
           </p>
@@ -89,16 +89,16 @@ export function CreditDialogs({
         <>
           <Button
             variant="secondary"
-            isDisabled={!!busy}
-            onPress={() =>
+            disabled={!!busy}
+            onClick={() =>
               void run(t('accounts:loadingCredits'), () => backend().RefreshCredits(account.id))
             }
           >
             {t('common:refresh')}
           </Button>
           <Button
-            isDisabled={!!busy || (count === 0 && !pending)}
-            onPress={() => prepareCredit(account)}
+            disabled={!!busy || (count === 0 && !pending)}
+            onClick={() => prepareCredit(account)}
           >
             {pending ? t('accounts:retryCredit') : t('accounts:useCredit')}
           </Button>
@@ -108,12 +108,12 @@ export function CreditDialogs({
       <div className="space-y-4">
         <p className="text-sm">
           {accountName(account, privacy)}{' '}
-          <span className="ml-2 text-muted">
+          <span className="ml-2 text-muted-foreground">
             {count != null ? t('accounts:availableCount', { count }) : t('accounts:unknownCount')}
           </span>
         </p>
         {account.credits_error && (
-          <p role="alert" className="text-sm text-danger break-words">
+          <p role="alert" className="text-sm text-destructive break-words">
             {privateText(account.credits_error, privacy, state.accounts)}
           </p>
         )}
@@ -123,7 +123,7 @@ export function CreditDialogs({
               <li key={credit.id} className="credit-item">
                 <div>
                   <p className="text-sm">{credit.title || credit.id}</p>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {(
                       {
                         available: t('accounts:available'),
@@ -142,8 +142,8 @@ export function CreditDialogs({
                   <Button
                     size="sm"
                     variant="secondary"
-                    isDisabled={!!busy}
-                    onPress={() => prepareCredit(account, credit.id)}
+                    disabled={!!busy}
+                    onClick={() => prepareCredit(account, credit.id)}
                   >
                     {t('accounts:use')}
                   </Button>
@@ -152,10 +152,10 @@ export function CreditDialogs({
             ))}
           </ul>
         ) : (
-          !busy && <p className="text-sm text-muted">{t('accounts:noDetails')}</p>
+          !busy && <p className="text-sm text-muted-foreground">{t('accounts:noDetails')}</p>
         )}
         {account.credits && (
-          <p className="text-xs text-muted">
+          <p className="text-xs text-muted-foreground">
             {account.credits_error ? t('accounts:cache') : t('accounts:queriedAt')} ·{' '}
             {dateTime(account.credits.queried_at)}
           </p>

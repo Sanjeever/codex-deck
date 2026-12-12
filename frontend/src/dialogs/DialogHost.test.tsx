@@ -1,6 +1,7 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { toast } from '@heroui/react';
+import { toast } from '../notifications/Notifications';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from '../app/App';
 import type { State } from '../bridge/api';
@@ -14,7 +15,7 @@ afterEach(() => {
 
 async function press(name: string) {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name }));
+    pressControl(screen.getByRole('button', { name }));
   });
 }
 
@@ -138,7 +139,7 @@ it.each([false, true])(
     await act(async () => {});
     await press('设置');
     await act(async () => {
-      fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+      pressControl(screen.getByRole('tab', { name: '备份' }));
     });
     await press('恢复备份');
     await press('选择 MacBook 的备份，未知，backup.json');
@@ -203,7 +204,7 @@ it('备份列表分批展示，选中后下载，可返回列表选择旧版备�
   await act(async () => {});
   await press('设置');
   await act(async () => {
-    fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+    pressControl(screen.getByRole('tab', { name: '备份' }));
   });
   await press('恢复备份');
   expect(ListBackups).toHaveBeenCalledTimes(1);
@@ -252,7 +253,7 @@ it('空备份列表可刷新，刷新失败保留列表并显示错误', async (
   await act(async () => {});
   await press('设置');
   await act(async () => {
-    fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+    pressControl(screen.getByRole('tab', { name: '备份' }));
   });
   await press('恢复备份');
   expect(screen.getByText('暂无远端备份')).toBeTruthy();

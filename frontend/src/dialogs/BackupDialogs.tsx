@@ -1,6 +1,6 @@
 import { t, locale } from '../i18n';
 import { useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button } from '../components/ui/button';
 import { backend } from '../bridge/api';
 import { accountName, dateTime, privateText, workspaceName } from '../accounts/accounts';
 import { DialogFrame } from './DialogFrame';
@@ -23,8 +23,8 @@ export function BackupDialogs(
         <>
           <Button
             variant="secondary"
-            isDisabled={!!busy}
-            onPress={() =>
+            disabled={!!busy}
+            onClick={() =>
               void run(
                 t('backup:returning'),
                 () => backend().CancelRestore(),
@@ -35,9 +35,9 @@ export function BackupDialogs(
             {t('backup:back')}
           </Button>
           <Button
-            variant="danger"
-            isDisabled={!!busy}
-            onPress={() =>
+            variant="destructive"
+            disabled={!!busy}
+            onClick={() =>
               void run(
                 t('backup:restoring'),
                 () => backend().Restore(preview.id),
@@ -56,15 +56,15 @@ export function BackupDialogs(
           {safeText(preview.file.hostname) || t('backup:unknownDevice')} ·{' '}
           {dateTime(preview.file.created_at || preview.file.modified_at)}
         </p>
-        <p className="text-xs text-muted break-all">{safeText(preview.file.name)}</p>
-        <p className="text-sm text-muted">
+        <p className="text-xs text-muted-foreground break-all">{safeText(preview.file.name)}</p>
+        <p className="text-sm text-muted-foreground">
           {t('backup:modified')} {dateTime(preview.modified_at)}
         </p>
         {preview.added.length > 0 && (
           <div>
             <p className="text-sm">{t('backup:added')}</p>
             {preview.added.map((a) => (
-              <p key={a.account_id + a.email} className="text-xs text-muted break-all">
+              <p key={a.account_id + a.email} className="text-xs text-muted-foreground break-all">
                 {accountName(a, privacy)} · {workspaceName(a.account_id, privacy)}
               </p>
             ))}
@@ -74,16 +74,20 @@ export function BackupDialogs(
           <div>
             <p className="text-sm">{t('backup:removed')}</p>
             {preview.removed.map((a) => (
-              <p key={a.account_id + a.email} className="text-xs text-muted break-all">
+              <p key={a.account_id + a.email} className="text-xs text-muted-foreground break-all">
                 {accountName(a, privacy)} · {workspaceName(a.account_id, privacy)}
               </p>
             ))}
           </div>
         )}
-        <p className="text-sm text-muted">{t('backup:contains', { count: preview.accounts })}</p>
-        {preview.removes_current && <p className="text-sm text-muted">{t('backup:reimport')}</p>}
+        <p className="text-sm text-muted-foreground">
+          {t('backup:contains', { count: preview.accounts })}
+        </p>
+        {preview.removes_current && (
+          <p className="text-sm text-muted-foreground">{t('backup:reimport')}</p>
+        )}
         {preview.webdav_url !== state.settings.webdav_url && (
-          <p className="text-sm text-muted break-all">
+          <p className="text-sm text-muted-foreground break-all">
             {t('backup:restoredURL', {
               url: safeText(preview.webdav_url) || t('backup:unconfigured'),
             })}
@@ -113,8 +117,8 @@ function BackupListDialog({
       actions={
         <Button
           variant="secondary"
-          isDisabled={!!busy}
-          onPress={() => {
+          disabled={!!busy}
+          onClick={() => {
             setError('');
             void run(
               t('backup:listing'),
@@ -132,16 +136,16 @@ function BackupListDialog({
       }
     >
       {error && (
-        <p role="alert" className="text-sm text-danger break-words">
+        <p role="alert" className="text-sm text-destructive break-words">
           {safeText(error)}
         </p>
       )}
       {files.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">{t('backup:empty')}</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">{t('backup:empty')}</p>
       ) : (
         <div className="max-h-[55vh] overflow-y-auto">
           <div
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 px-3 pb-2 text-xs text-muted"
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 px-3 pb-2 text-xs text-muted-foreground"
             aria-hidden="true"
           >
             <span>{t('backup:time')}</span>
@@ -153,14 +157,14 @@ function BackupListDialog({
               <Button
                 key={file.id}
                 variant="ghost"
-                isDisabled={!!busy}
+                disabled={!!busy}
                 aria-label={t('backup:chooseFile', {
                   value: safeText(file.hostname) || t('backup:unknownDevice'),
                   detail: dateTime(file.created_at || file.modified_at),
                   extra: safeText(file.name),
                 })}
                 className="h-auto w-full justify-start rounded-none px-3 py-3 text-left"
-                onPress={() => {
+                onClick={() => {
                   setError('');
                   void run(
                     t('backup:downloading'),
@@ -181,13 +185,16 @@ function BackupListDialog({
                     >
                       {safeText(file.hostname) || t('backup:unknownDevice')}
                     </span>
-                    <span className="text-right text-xs text-muted tabular-nums">
+                    <span className="text-right text-xs text-muted-foreground tabular-nums">
                       {file.size < 1024
                         ? `${file.size} B`
                         : `${(file.size / 1024).toLocaleString(locale(), { maximumFractionDigits: 1 })} KiB`}
                     </span>
                   </span>
-                  <span className="block truncate text-xs text-muted" title={safeText(file.name)}>
+                  <span
+                    className="block truncate text-xs text-muted-foreground"
+                    title={safeText(file.name)}
+                  >
                     {file.legacy ? t('backup:legacy') : ''}
                     {safeText(file.name)}
                   </span>
@@ -200,8 +207,8 @@ function BackupListDialog({
               variant="ghost"
               size="sm"
               className="mt-3 w-full"
-              isDisabled={!!busy}
-              onPress={() => setVisible((value) => value + 25)}
+              disabled={!!busy}
+              onClick={() => setVisible((value) => value + 25)}
             >
               {t('backup:more')}
             </Button>

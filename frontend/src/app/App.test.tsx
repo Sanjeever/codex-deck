@@ -1,10 +1,11 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from './App';
 import type { Configuration, State } from '../bridge/api';
 import { createAccount, createState } from '../test/fixtures';
-import { toast } from '@heroui/react';
+import { toast } from '../notifications/Notifications';
 
 afterEach(() => {
   cleanup();
@@ -229,7 +230,7 @@ it('工作区切换保留账号搜索与设置草稿，会话刷新不暂停或�
       fireEvent.click(screen.getByRole('button', { name: '设置' }));
       await Promise.resolve();
     });
-    fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+    pressControl(screen.getByRole('tab', { name: '备份' }));
     const address = screen.getByRole('textbox', { name: 'WebDAV 目录地址' }) as HTMLInputElement;
     fireEvent.change(address, { target: { value: 'https://example.test/draft/' } });
     fireEvent.click(sessionsButton);
@@ -284,7 +285,7 @@ it('后端自动请求期间仍能打开设置，状态更新不关闭弹窗或�
     });
     expect(screen.getByRole('switch', { name: '低额度通知' })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+      pressControl(screen.getByRole('tab', { name: '备份' }));
     });
     const address = screen.getByRole('textbox', { name: 'WebDAV 目录地址' });
     fireEvent.change(address, { target: { value: 'https://example.test/backup/' } });
@@ -376,7 +377,7 @@ it('设置保存直接更新按钮状态，失败仅在页内显示并保留输�
       await Promise.resolve();
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+      pressControl(screen.getByRole('tab', { name: '备份' }));
     });
     const address = screen.getByRole('textbox', { name: 'WebDAV 目录地址' }) as HTMLInputElement;
     fireEvent.change(address, { target: { value: 'https://example.test/backup/' } });
@@ -487,12 +488,12 @@ it('当前账号的删除菜单禁用，确认期间成为当前账号也禁用�
     await act(async () => {
       await Promise.resolve();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'current@example.test 操作' }));
+    pressControl(screen.getByRole('button', { name: 'current@example.test 操作' }));
     expect(screen.getByRole('menuitem', { name: '删除' }).getAttribute('aria-disabled')).toBe(
       'true',
     );
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    fireEvent.click(screen.getByRole('button', { name: 'other@example.test 操作' }));
+    pressControl(screen.getByRole('button', { name: 'other@example.test 操作' }));
     fireEvent.click(screen.getByRole('menuitem', { name: '删除' }));
     expect((screen.getByRole('button', { name: '删除' }) as HTMLButtonElement).disabled).toBe(
       false,
@@ -543,25 +544,25 @@ it('自启动从系统读取，编辑先保留草稿，保存失败保留待保�
       await Promise.resolve();
     });
     const toggle = screen.getByRole('switch', { name: '开机自启动' }) as HTMLInputElement;
-    expect(toggle.checked).toBe(false);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
     await act(async () => {
       fireEvent.click(toggle);
       await Promise.resolve();
     });
     expect(set).not.toHaveBeenCalled();
-    expect(toggle.checked).toBe(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '保存更改' }));
     });
     expect(set).toHaveBeenCalledWith(true);
-    expect(toggle.checked).toBe(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(toggle.disabled).toBe(true);
     await act(async () => {
       systemEnabled = true;
       finish(true);
       await Promise.resolve();
     });
-    expect(toggle.checked).toBe(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     set.mockRejectedValueOnce(new Error('系统拒绝修改启动项'));
     await act(async () => {
@@ -572,7 +573,7 @@ it('自启动从系统读取，编辑先保留草稿，保存失败保留待保�
       fireEvent.click(screen.getByRole('button', { name: '保存更改' }));
     });
     expect(set).toHaveBeenLastCalledWith(false);
-    expect(toggle.checked).toBe(false);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain(
       '系统拒绝修改启动项',
     );
@@ -587,9 +588,11 @@ it('自启动从系统读取，编辑先保留草稿，保存失败保留待保�
       fireEvent.click(screen.getByRole('button', { name: '设置' }));
       await Promise.resolve();
     });
-    expect((screen.getByRole('switch', { name: '开机自启动' }) as HTMLInputElement).checked).toBe(
-      false,
-    );
+    expect(
+      (screen.getByRole('switch', { name: '开机自启动' }) as HTMLElement).getAttribute(
+        'aria-checked',
+      ),
+    ).toBe('false');
     expect(get).toHaveBeenCalledTimes(2);
   } finally {
     cleanup();
@@ -624,12 +627,12 @@ it('读取自启动状态失败可重试，不清空设置输入', async () => {
       '读取启动项失败',
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+      pressControl(screen.getByRole('tab', { name: '备份' }));
     });
     const input = screen.getByRole('textbox', { name: 'WebDAV 目录地址' }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'https://example.test/backup/' } });
     await act(async () => {
-      fireEvent.click(screen.getByRole('tab', { name: '常规' }));
+      pressControl(screen.getByRole('tab', { name: '常规' }));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '重试读取' }));
@@ -639,7 +642,7 @@ it('读取自启动状态失败可重试，不清空设置输入', async () => {
       false,
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole('tab', { name: '备份' }));
+      pressControl(screen.getByRole('tab', { name: '备份' }));
     });
     expect(
       (screen.getByRole('textbox', { name: 'WebDAV 目录地址' }) as HTMLInputElement).value,

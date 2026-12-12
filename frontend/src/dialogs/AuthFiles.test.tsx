@@ -1,6 +1,7 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { toast } from '@heroui/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { toast } from '../notifications/Notifications';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from '../app/App';
 import { createAccount, createState } from '../test/fixtures';
@@ -13,7 +14,7 @@ afterEach(() => {
 
 async function press(name: string, role: 'button' | 'menuitem' = 'button') {
   await act(async () => {
-    fireEvent.click(screen.getByRole(role, { name }));
+    pressControl(screen.getByRole(role, { name }));
   });
 }
 

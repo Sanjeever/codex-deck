@@ -14,8 +14,6 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
-    "@heroui/react": "^3.2.6",
-    "@heroui/styles": "^3.2.6",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "i18next": "^27.2.11",

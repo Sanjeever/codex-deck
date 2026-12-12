@@ -1,6 +1,6 @@
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { Modal } from '@heroui/react';
+import { Dialog as DialogRoot, DialogContent } from '../components/ui/dialog';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createState } from '../test/fixtures';
 import type { RunOperation } from '../app/useDeckController';
@@ -24,8 +24,8 @@ function showUpdate(notes: string) {
     await action();
   };
   const view = render(
-    <Modal.Backdrop isOpen>
-      <Modal.Container>
+    <DialogRoot open>
+      <DialogContent aria-describedby={undefined} showCloseButton={false}>
         <UpdateDialog
           state={state}
           busy=""
@@ -33,8 +33,8 @@ function showUpdate(notes: string) {
           onClose={async () => {}}
           setDialog={vi.fn()}
         />
-      </Modal.Container>
-    </Modal.Backdrop>,
+      </DialogContent>
+    </DialogRoot>,
   );
   return { ...view, install, openURL };
 }

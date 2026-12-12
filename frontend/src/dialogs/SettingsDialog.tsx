@@ -1,6 +1,23 @@
 import { t } from '../i18n';
 import { useState } from 'react';
-import { Button, Dropdown, Label, Modal, Spinner, Switch, Tabs } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '../components/ui/dropdown-menu';
+import { Label } from '../components/ui/label';
+import {
+  Dialog as DialogRoot,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '../components/ui/dialog';
+import { Spinner } from '../components/ui/spinner';
+import { Switch } from '../components/ui/switch';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { backend, type BackupFile, type State } from '../bridge/api';
 import { dateTime, lowQuotaThreshold } from '../accounts/accounts';
 import { notify } from '../notifications/Notifications';
@@ -73,27 +90,29 @@ export function SettingsDialog({
   const backupBlocked = deckNetworkDirty || dirty.backup;
 
   return (
-    <Modal.Backdrop
-      isOpen
+    <DialogRoot
+      open
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      isDismissable={!busy}
-      isKeyboardDismissDisabled={!!busy}
     >
-      <Modal.Container size="lg" scroll="inside" placement="center">
+      <DialogContent
+        aria-describedby={undefined}
+        showCloseButton={false}
+        className={leave ? 'sm:max-w-sm' : 'settings-dialog'}
+      >
         {leave ? (
-          <Modal.Dialog>
-            <Modal.Header>
-              <Modal.Heading>{t('settings:discardTitle')}</Modal.Heading>
-            </Modal.Header>
-            <Modal.Footer>
-              <Button variant="tertiary" onPress={() => setLeave(null)}>
+          <>
+            <DialogHeader>
+              <DialogTitle>{t('settings:discardTitle')}</DialogTitle>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setLeave(null)}>
                 {t('settings:keepEditing')}
               </Button>
               <Button
-                variant="danger"
-                onPress={() => {
+                variant="destructive"
+                onClick={() => {
                   const action = leave;
                   setLeave(null);
                   action();
@@ -101,23 +120,23 @@ export function SettingsDialog({
               >
                 {t('settings:discard')}
               </Button>
-            </Modal.Footer>
-          </Modal.Dialog>
+            </DialogFooter>
+          </>
         ) : (
-          <Modal.Dialog className="settings-dialog">
-            <Modal.Header>
-              <Modal.Heading>{t('common:settings')}</Modal.Heading>
-            </Modal.Header>
+          <>
+            <DialogHeader>
+              <DialogTitle>{t('common:settings')}</DialogTitle>
+            </DialogHeader>
             <Tabs
-              selectedKey={tab}
-              onSelectionChange={(key) => setTab(key as SettingsTab)}
-              variant="secondary"
+              value={tab}
+              onValueChange={(key) => setTab(key as SettingsTab)}
+              orientation="vertical"
               className="settings-tabs"
             >
-              <Tabs.ListContainer className="shrink-0">
-                <Tabs.List aria-label={t('settings:categories')} className="w-full">
+              <div className="shrink-0">
+                <TabsList aria-label={t('settings:categories')} className="w-full">
                   {Object.entries(tabs).map(([key, label]) => (
-                    <Tabs.Tab key={key} id={key} aria-label={label} className="flex-1 gap-2">
+                    <TabsTrigger key={key} value={key} aria-label={label} className="flex-1 gap-2">
                       {label}
                       {dirty[key as SettingsTab] && (
                         <span
@@ -125,107 +144,94 @@ export function SettingsDialog({
                           className="size-1.5 rounded-full bg-current"
                         />
                       )}
-                      <Tabs.Indicator />
-                    </Tabs.Tab>
+                    </TabsTrigger>
                   ))}
-                </Tabs.List>
-              </Tabs.ListContainer>
-              <Modal.Body className="settings-content">
+                </TabsList>
+              </div>
+              <div className="settings-content">
                 {error && (!error.section || error.section === tab) && (
-                  <p role="alert" className="mb-4 text-sm text-danger break-words">
+                  <p role="alert" className="mb-4 text-sm text-destructive break-words">
                     {safeText(error.text)}
                   </p>
                 )}
-                <Tabs.Panel id="general" className="space-y-6">
+                <TabsContent value="general" className="space-y-6">
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-sm">{t('settings:language')}</span>
-                    <Dropdown>
-                      <Dropdown.Trigger
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
                         aria-label={t('settings:language')}
                         className="sort-trigger"
-                        isDisabled={!!busy}
+                        disabled={!!busy}
                       >
                         {languages[draft.language]} ▾
-                      </Dropdown.Trigger>
-                      <Dropdown.Popover>
-                        <Dropdown.Menu
-                          aria-label={t('settings:language')}
-                          selectionMode="single"
-                          selectedKeys={[draft.language]}
-                          onAction={(key) =>
-                            setDraft({ ...draft, language: key as keyof typeof languages })
-                          }
-                        >
-                          {Object.entries(languages).map(([id, label]) => (
-                            <Dropdown.Item key={id} id={id}>
-                              {label}
-                            </Dropdown.Item>
-                          ))}
-                        </Dropdown.Menu>
-                      </Dropdown.Popover>
-                    </Dropdown>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" aria-label={t('settings:language')}>
+                        {Object.entries(languages).map(([id, label]) => (
+                          <DropdownMenuItem
+                            key={id}
+                            onSelect={() =>
+                              setDraft({ ...draft, language: id as keyof typeof languages })
+                            }
+                          >
+                            {label}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   <div className="space-y-2">
-                    <Switch
-                      isSelected={autoStart === true}
-                      isDisabled={!!busy || autoStart === null}
-                      onChange={setAutoStart}
-                    >
-                      <Switch.Content>
-                        <Switch.Control>
-                          <Switch.Thumb />
-                        </Switch.Control>
-                        <Label>{t('settings:autoStart')}</Label>
-                      </Switch.Content>
-                    </Switch>
+                    <Label className="flex justify-between">
+                      {t('settings:autoStart')}
+                      <Switch
+                        checked={autoStart === true}
+                        disabled={!!busy || autoStart === null}
+                        onCheckedChange={setAutoStart}
+                      />
+                    </Label>
                     {autoStart === null && !busy && (
-                      <Button variant="ghost" size="sm" onPress={readAutoStart}>
+                      <Button variant="ghost" size="sm" onClick={readAutoStart}>
                         {t('settings:retryRead')}
                       </Button>
                     )}
                   </div>
                   <div className="space-y-3">
-                    <Switch
-                      isSelected={preferences.low_quota_notify}
-                      isDisabled={!!busy}
-                      onChange={(low_quota_notify) => changePreferences({ low_quota_notify })}
-                    >
-                      <Switch.Content>
-                        <Switch.Control>
-                          <Switch.Thumb />
-                        </Switch.Control>
-                        <Label>{t('settings:lowQuotaNotifications')}</Label>
-                      </Switch.Content>
-                    </Switch>
+                    <Label className="flex justify-between">
+                      {t('settings:lowQuotaNotifications')}
+                      <Switch
+                        checked={preferences.low_quota_notify}
+                        disabled={!!busy}
+                        onCheckedChange={(low_quota_notify) =>
+                          changePreferences({ low_quota_notify })
+                        }
+                      />
+                    </Label>
                     <div className="flex items-center justify-between gap-4">
                       <span className="text-sm">{t('settings:lowThreshold')}</span>
-                      <Dropdown>
-                        <Dropdown.Trigger
-                          isDisabled={!!busy}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          disabled={!!busy}
                           className="sort-trigger"
                           aria-label={t('settings:lowThreshold')}
                         >
                           {lowQuotaThreshold(preferences.low_quota_threshold)}% ▾
-                        </Dropdown.Trigger>
-                        <Dropdown.Popover>
-                          <Dropdown.Menu
-                            aria-label={t('settings:lowThreshold')}
-                            onAction={(key) =>
-                              changePreferences({ low_quota_threshold: Number(key) })
-                            }
-                          >
-                            {[5, 10, 20].map((value) => (
-                              <Dropdown.Item key={value} id={String(value)}>
-                                {value}%
-                              </Dropdown.Item>
-                            ))}
-                          </Dropdown.Menu>
-                        </Dropdown.Popover>
-                      </Dropdown>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" aria-label={t('settings:lowThreshold')}>
+                          {[5, 10, 20].map((value) => (
+                            <DropdownMenuItem
+                              key={value}
+                              onSelect={() =>
+                                changePreferences({ low_quota_threshold: Number(String(value)) })
+                              }
+                            >
+                              {value}%
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </div>
-                </Tabs.Panel>
-                <Tabs.Panel id="network" className="space-y-8">
+                </TabsContent>
+                <TabsContent value="network" className="space-y-8">
                   <ProxySettings
                     draft={draft.network}
                     onChange={(network) => setDraft({ ...draft, network })}
@@ -242,8 +248,8 @@ export function SettingsDialog({
                     safeText={safeText}
                     run={run}
                   />
-                </Tabs.Panel>
-                <Tabs.Panel id="backup" className="space-y-6">
+                </TabsContent>
+                <TabsContent value="backup" className="space-y-6">
                   <div className="space-y-4">
                     <Field
                       label={t('settings:webdavURL')}
@@ -277,38 +283,40 @@ export function SettingsDialog({
                   </div>
                   <div className="space-y-3">
                     {state.backup.busy && (
-                      <p role="status" className="text-xs text-muted">
+                      <p role="status" className="text-xs text-muted-foreground">
                         {t('settings:backingUp')}
                       </p>
                     )}
                     {state.backup.error ? (
-                      <p className="text-xs text-danger break-words">
+                      <p className="text-xs text-destructive break-words">
                         {t('settings:backupFailed')} {safeText(state.backup.error)}
                       </p>
                     ) : (
-                      <p className="text-xs text-muted">
+                      <p className="text-xs text-muted-foreground">
                         {state.backup.at
                           ? t('settings:lastBackup', { value: dateTime(state.backup.at) })
                           : t('settings:noBackups')}
                       </p>
                     )}
                     {backupBlocked && (
-                      <p className="text-xs text-muted">{t('settings:saveBeforeBackup')}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t('settings:saveBeforeBackup')}
+                      </p>
                     )}
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="secondary"
                         size="sm"
-                        isDisabled={!!busy || !state.settings.webdav_url || backupBlocked}
-                        onPress={() => void run(t('settings:backingUp'), () => backend().Backup())}
+                        disabled={!!busy || !state.settings.webdav_url || backupBlocked}
+                        onClick={() => void run(t('settings:backingUp'), () => backend().Backup())}
                       >
                         {t('settings:backUpNow')}
                       </Button>
                       <Button
                         variant="secondary"
                         size="sm"
-                        isDisabled={!!busy || !state.settings.webdav_url || backupBlocked}
-                        onPress={() =>
+                        disabled={!!busy || !state.settings.webdav_url || backupBlocked}
+                        onClick={() =>
                           requestLeave(
                             () =>
                               void run(
@@ -323,8 +331,8 @@ export function SettingsDialog({
                       </Button>
                     </div>
                   </div>
-                </Tabs.Panel>
-                <Tabs.Panel id="about" className="space-y-6">
+                </TabsContent>
+                <TabsContent value="about" className="space-y-6">
                   <div className="space-y-3">
                     <p className="text-base font-medium">
                       Codex Deck v{state.build_info.version}
@@ -332,14 +340,14 @@ export function SettingsDialog({
                     </p>
                     {state.build_info.commit && (
                       <details>
-                        <summary className="cursor-pointer text-sm text-muted">
+                        <summary className="cursor-pointer text-sm text-muted-foreground">
                           {t('settings:buildInfo')}
                         </summary>
                         <Button
                           variant="ghost"
                           size="sm"
                           className="mt-2"
-                          onPress={() =>
+                          onClick={() =>
                             void navigator.clipboard.writeText(state.build_info.commit).then(
                               () => notify('success', t('settings:commitCopied')),
                               (error) => notify('error', t('common:copyFailed'), String(error)),
@@ -352,28 +360,26 @@ export function SettingsDialog({
                       </details>
                     )}
                   </div>
-                  <Switch
-                    isSelected={!preferences.disable_update_check}
-                    isDisabled={!!busy || state.build_info.development}
-                    onChange={(value) => changePreferences({ disable_update_check: !value })}
-                  >
-                    <Switch.Content>
-                      <Switch.Control>
-                        <Switch.Thumb />
-                      </Switch.Control>
-                      <Label>{t('settings:autoUpdate')}</Label>
-                    </Switch.Content>
-                  </Switch>
+                  <Label className="flex justify-between">
+                    {t('settings:autoUpdate')}
+                    <Switch
+                      checked={!preferences.disable_update_check}
+                      disabled={!!busy || state.build_info.development}
+                      onCheckedChange={(value) =>
+                        changePreferences({ disable_update_check: !value })
+                      }
+                    />
+                  </Label>
                   <div className="space-y-3">
                     {deckNetworkDirty && (
-                      <p className="text-xs text-muted">{t('settings:saveNetwork')}</p>
+                      <p className="text-xs text-muted-foreground">{t('settings:saveNetwork')}</p>
                     )}
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="secondary"
-                        isDisabled={!!busy || !!state.update.phase || deckNetworkDirty}
-                        onPress={() =>
+                        disabled={!!busy || !!state.update.phase || deckNetworkDirty}
+                        onClick={() =>
                           void run(t('settings:checking'), () => backend().CheckUpdate())
                         }
                       >
@@ -383,8 +389,8 @@ export function SettingsDialog({
                         <Button
                           size="sm"
                           variant="secondary"
-                          isDisabled={!!busy || deckNetworkDirty}
-                          onPress={() => requestLeave(onUpdate)}
+                          disabled={!!busy || deckNetworkDirty}
+                          onClick={() => requestLeave(onUpdate)}
                         >
                           {t('settings:newVersion')}
                           {state.update.version}
@@ -392,36 +398,39 @@ export function SettingsDialog({
                       )}
                     </div>
                     {state.update.error && (
-                      <p className="text-xs text-danger break-words">
+                      <p className="text-xs text-destructive break-words">
                         {safeText(state.update.error)}
                       </p>
                     )}
                     {state.update.checked_at && (
-                      <p className="text-xs text-muted">
+                      <p className="text-xs text-muted-foreground">
                         {t('settings:lastChecked')} {dateTime(state.update.checked_at)}
                       </p>
                     )}
                   </div>
-                </Tabs.Panel>
+                </TabsContent>
                 {busy && (
-                  <p role="status" className="mt-4 flex items-center gap-2 text-xs text-muted">
-                    <Spinner size="sm" />
+                  <p
+                    role="status"
+                    className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"
+                  >
+                    <Spinner />
                     {busy}
                   </p>
                 )}
-              </Modal.Body>
+              </div>
             </Tabs>
-            <Modal.Footer className="items-center">
-              <Button variant="tertiary" isDisabled={!!busy} onPress={close}>
+            <DialogFooter className="items-center">
+              <Button variant="outline" disabled={!!busy} onClick={close}>
                 {t('common:close')}
               </Button>
-              <Button isDisabled={!!busy || !unsaved} onPress={save}>
+              <Button disabled={!!busy || !unsaved} onClick={save}>
                 {t('settings:saveChanges')}
               </Button>
-            </Modal.Footer>
-          </Modal.Dialog>
+            </DialogFooter>
+          </>
         )}
-      </Modal.Container>
-    </Modal.Backdrop>
+      </DialogContent>
+    </DialogRoot>
   );
 }

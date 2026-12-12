@@ -1,6 +1,7 @@
+import { pressControl } from '../test/press';
 import { stubBackend } from '../test/backend';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { toast } from '@heroui/react';
+import { toast } from '../notifications/Notifications';
 import { afterEach, expect, it, vi } from 'vitest';
 import App from '../app/App';
 import { createState } from '../test/fixtures';
@@ -13,7 +14,7 @@ afterEach(() => {
 });
 async function press(name: string, role: 'button' | 'tab' | 'radio' = 'button') {
   await act(async () => {
-    fireEvent.click(screen.getByRole(role, { name }));
+    pressControl(screen.getByRole(role, { name }));
   });
 }
 async function customProxy() {
@@ -144,9 +145,9 @@ it('统一保存所有标签页，测试不保存，后台推送保留草稿，�
   await press('关闭');
   await press('设置');
   await press('网络', 'tab');
-  expect((screen.getByRole('radio', { name: '自定义代理' }) as HTMLInputElement).checked).toBe(
-    true,
-  );
+  expect(
+    (screen.getByRole('radio', { name: '自定义代理' }) as HTMLElement).getAttribute('aria-checked'),
+  ).toBe('true');
   expect(field('代理地址').value).toBe('http://127.0.0.1:7897');
   expect(field('代理用户名').value).toBe('proxy-user');
 });

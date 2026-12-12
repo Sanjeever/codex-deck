@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { toast } from '@heroui/react';
+import { toast } from '../notifications/Notifications';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Notifications, notify } from './Notifications';
 import { createState as state } from '../test/fixtures';

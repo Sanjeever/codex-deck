@@ -1,6 +1,8 @@
 import { t, errorText } from '../i18n';
 import { useState } from 'react';
-import { Button, Label, Radio, RadioGroup } from '@heroui/react';
+import { Button } from '../components/ui/button';
+import { Label } from '../components/ui/label';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { backend, type SessionSummary } from '../bridge/api';
 import {
   accountName,
@@ -63,13 +65,13 @@ export function ResumeSessionDialog({
       closeLabel={result ? t('common:close') : t('common:cancel')}
       actions={
         result ? (
-          <Button onPress={() => void copy()} isDisabled={!!busy}>
+          <Button onClick={() => void copy()} disabled={!!busy}>
             {copied ? t('sessions:copyAgain') : t('sessions:copyContinuation')}
           </Button>
         ) : (
           <Button
-            onPress={switchAccount}
-            isDisabled={!!busy || !account || account.current || !!account.auth_error}
+            onClick={switchAccount}
+            disabled={!!busy || !account || account.current || !!account.auth_error}
           >
             {state.cli_store === 'file' ? t('accounts:switchAccount') : t('sessions:switchStorage')}
           </Button>
@@ -82,10 +84,10 @@ export function ResumeSessionDialog({
       {result ? (
         <>
           <p className="text-sm">{t('sessions:runIn', { shell: result.shell })}</p>
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-default p-3 text-xs">
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-secondary p-3 text-xs">
             <code>{safeText(result.command)}</code>
           </pre>
-          <p role="status" className="text-xs text-muted">
+          <p role="status" className="text-xs text-muted-foreground">
             {copied ? t('sessions:commandCopied') : ''}
           </p>
         </>
@@ -94,8 +96,8 @@ export function ResumeSessionDialog({
           <RadioGroup
             aria-label={t('sessions:resumeAccount')}
             value={accountID}
-            onChange={setAccountID}
-            isDisabled={!!busy}
+            onValueChange={setAccountID}
+            disabled={!!busy}
             className="max-h-64 overflow-y-auto"
           >
             {accounts.map((item) => {
@@ -104,34 +106,30 @@ export function ResumeSessionDialog({
                 ['Weekly', item.usage?.weekly],
               ] as const;
               return (
-                <Radio key={item.id} value={item.id} isDisabled={item.current || !!item.auth_error}>
-                  <Radio.Content>
-                    <Radio.Control>
-                      <Radio.Indicator />
-                    </Radio.Control>
-                    <Label className="min-w-0 break-all">
-                      <span>
-                        {accountName(item, privacy)}
-                        {item.current
-                          ? t('sessions:current')
-                          : item.auth_error
-                            ? t('sessions:signIn')
-                            : ''}
-                      </span>
-                      <span className="block text-xs text-muted">
-                        {workspaceName(item.account_id, privacy)} ·{' '}
-                        {item.usage
-                          ? `${quota.map(([label, window]) => `${label} ${window ? `${Math.round(window.remaining_percent)}%` : t('common:unknown')}`).join(' · ')}${usageStale(item) ? t('sessions:stale') : ''}`
-                          : t('sessions:quotaUnknown')}
-                      </span>
-                    </Label>
-                  </Radio.Content>
-                </Radio>
+                <Label key={item.id} className="flex gap-2 py-1">
+                  <RadioGroupItem value={item.id} disabled={item.current || !!item.auth_error} />
+                  <span className="min-w-0 break-all">
+                    <span>
+                      {accountName(item, privacy)}
+                      {item.current
+                        ? t('sessions:current')
+                        : item.auth_error
+                          ? t('sessions:signIn')
+                          : ''}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {workspaceName(item.account_id, privacy)} ·{' '}
+                      {item.usage
+                        ? `${quota.map(([label, window]) => `${label} ${window ? `${Math.round(window.remaining_percent)}%` : t('common:unknown')}`).join(' · ')}${usageStale(item) ? t('sessions:stale') : ''}`
+                        : t('sessions:quotaUnknown')}
+                    </span>
+                  </span>
+                </Label>
               );
             })}
           </RadioGroup>
           {!accounts.some((item) => !item.current && !item.auth_error) && (
-            <p className="text-sm text-muted">{t('sessions:noAccounts')}</p>
+            <p className="text-sm text-muted-foreground">{t('sessions:noAccounts')}</p>
           )}
           {state.cli_store !== 'file' && (
             <p className="text-sm">
@@ -141,7 +139,7 @@ export function ResumeSessionDialog({
         </>
       )}
       {error && (
-        <p role="alert" className="break-all text-sm text-danger">
+        <p role="alert" className="break-all text-sm text-destructive">
           {safeText(error)}
         </p>
       )}
