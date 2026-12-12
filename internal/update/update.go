@@ -3,13 +3,14 @@ package update
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"runtime"
 	"sync"
 	"time"
 
 	"golang.org/x/mod/semver"
+
+	msg "codex-deck/internal/message"
 )
 
 const Repository = "Sanjeever/codex-deck"
@@ -77,7 +78,7 @@ func (m *Manager) Check(ctx context.Context) error {
 	m.mu.Lock()
 	if m.state.Phase != "" {
 		m.mu.Unlock()
-		return fmt.Errorf("更新任务正在进行")
+		return msg.UpdateBusy.Err()
 	}
 	m.state.Phase = "checking"
 	m.state.Error = ""
@@ -100,7 +101,7 @@ func (m *Manager) Check(ctx context.Context) error {
 				return nil
 			}
 			if response.StatusCode != http.StatusOK {
-				err = fmt.Errorf("检查更新失败：HTTP %d", response.StatusCode)
+				err = msg.CheckUpdate.Err(response.StatusCode)
 			} else {
 				var release Release
 				if err = json.NewDecoder(response.Body).Decode(&release); err == nil {
@@ -117,10 +118,10 @@ func (m *Manager) Check(ctx context.Context) error {
 
 func (m *Manager) selectRelease(release Release) error {
 	if !semver.IsValid(release.Tag) || !semver.IsValid("v"+m.Version) {
-		return fmt.Errorf("更新版本格式无效")
+		return msg.UpdateVersion.Err()
 	}
 	if release.Draft || release.Prerelease || semver.Prerelease(release.Tag) != "" {
-		return fmt.Errorf("更新源不是正式版本")
+		return msg.ReleaseSource.Err()
 	}
 	now := time.Now()
 	if semver.Compare(release.Tag, "v"+m.Version) <= 0 {
@@ -148,7 +149,7 @@ func (m *Manager) selectRelease(release Release) error {
 		})
 		return nil
 	}
-	return fmt.Errorf("新版本缺少 %s 安装包", m.Platform)
+	return msg.MissingPackage.Err(m.Platform)
 }
 
 func (m *Manager) Cancel() {

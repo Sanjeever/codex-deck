@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -13,6 +12,8 @@ import (
 	"codex-deck/internal/network"
 
 	"github.com/google/uuid"
+
+	msg "codex-deck/internal/message"
 )
 
 type Service struct {
@@ -121,7 +122,7 @@ func (s *Service) syncCLIAccount(automatic bool) {
 		s.cliIdentity = Identity{}
 	}
 	if err != nil {
-		s.importError = fmt.Sprintf("同步 CLI 账号失败: %v", err)
+		s.importError = msg.SyncCLI.Text(err)
 	}
 }
 
@@ -160,7 +161,7 @@ func findAccount(d Data, id string) (Account, error) {
 			return a, nil
 		}
 	}
-	return Account{}, fmt.Errorf("账号不存在")
+	return Account{}, msg.MissingAccount.Err()
 }
 
 func (s *Service) saveAccount(a Account) error {
@@ -171,7 +172,7 @@ func (s *Service) saveAccount(a Account) error {
 				return nil
 			}
 		}
-		return fmt.Errorf("账号不存在")
+		return msg.MissingAccount.Err()
 	})
 }
 
@@ -275,7 +276,7 @@ func (s *Service) ListBackups() ([]BackupFile, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.store.Snapshot().Settings != settings || s.generation != generation {
-		return nil, fmt.Errorf("设置或本地数据已改变，请重新读取备份列表")
+		return nil, msg.ListChanged.Err()
 	}
 	s.restoreFiles = files
 	s.restoreListSource = settings
@@ -296,7 +297,7 @@ func (s *Service) PrepareRestore(filename string) (RestorePreview, error) {
 	}
 	if file.ID == "" || settings != s.restoreListSource {
 		s.mu.Unlock()
-		return RestorePreview{}, fmt.Errorf("备份列表已失效，请重新选择文件")
+		return RestorePreview{}, msg.BackupListExpired.Err()
 	}
 	s.restore = nil
 	s.restoreID = ""
@@ -310,7 +311,7 @@ func (s *Service) PrepareRestore(filename string) (RestorePreview, error) {
 	defer s.mu.Unlock()
 	local := s.store.Snapshot()
 	if local.Settings != settings || s.generation != generation {
-		return RestorePreview{}, fmt.Errorf("设置或本地数据已改变，请重新下载备份")
+		return RestorePreview{}, msg.RestoreChanged.Err()
 	}
 	if metadata.Hostname != "" {
 		file.Hostname = metadata.Hostname
@@ -359,7 +360,7 @@ func (s *Service) Restore(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.restore == nil || id != s.restoreID {
-		return fmt.Errorf("恢复预览已失效，请重新下载")
+		return msg.RestoreExpired.Err()
 	}
 	source, filename, body := s.restoreSource, s.restoreFile.ID, s.restoreBody
 	s.mu.Unlock()
@@ -369,10 +370,10 @@ func (s *Service) Restore(id string) error {
 		return err
 	}
 	if !bytes.Equal(latest, body) {
-		return fmt.Errorf("远端备份已改变，请重新下载预览")
+		return msg.RemoteChanged.Err()
 	}
 	if s.restore == nil || id != s.restoreID || s.store.Snapshot().Settings != source {
-		return fmt.Errorf("恢复预览已失效，请重新下载")
+		return msg.RestoreExpired.Err()
 	}
 	current, cliErr := s.cli.ReadAccount()
 	if err := s.store.Update(func(d *Data) error {
@@ -387,7 +388,7 @@ func (s *Service) Restore(id string) error {
 	s.cliIdentity = Identity{}
 	s.importError = ""
 	if cliErr != nil {
-		s.importError = fmt.Sprintf("同步 CLI 账号失败: %v", cliErr)
+		s.importError = msg.SyncCLI.Text(cliErr)
 	} else if current != nil {
 		s.cliIdentity = Identity{UserID: current.UserID, AccountID: current.AccountID, Email: current.Email, Plan: current.Plan}
 	}
@@ -426,7 +427,7 @@ func (s *Service) Delete(id string) error {
 	defer s.mu.Unlock()
 	mode, err := s.cli.StoreMode()
 	if err != nil {
-		return fmt.Errorf("核对当前账号失败: %w", err)
+		return msg.CheckCurrent.Err(err)
 	}
 	if err := s.store.Update(func(d *Data) error {
 		for n, a := range d.Accounts {
@@ -434,10 +435,10 @@ func (s *Service) Delete(id string) error {
 				if mode == "file" {
 					_, current, err := s.cli.Read()
 					if err != nil {
-						return fmt.Errorf("核对当前账号失败: %w", err)
+						return msg.CheckCurrent.Err(err)
 					}
 					if identityMatches(a, current) {
-						return fmt.Errorf("不能删除当前账号，请先切换到其他账号")
+						return msg.DeleteCurrent.Err()
 					}
 				}
 				d.Accounts = append(d.Accounts[:n], d.Accounts[n+1:]...)
@@ -447,7 +448,7 @@ func (s *Service) Delete(id string) error {
 				return nil
 			}
 		}
-		return fmt.Errorf("账号不存在")
+		return msg.MissingAccount.Err()
 	}); err != nil {
 		return err
 	}
@@ -462,7 +463,7 @@ func (s *Service) BeginLogin(target string) (*Login, error) {
 	s.loginMu.Lock()
 	defer s.loginMu.Unlock()
 	if s.login != nil {
-		return nil, fmt.Errorf("已有登录进行中")
+		return nil, msg.LoginBusy.Err()
 	}
 	if target != "" {
 		s.mu.Lock()
@@ -509,7 +510,7 @@ func (s *Service) WaitLogin(id string) error {
 	target := s.loginTarget
 	s.loginMu.Unlock()
 	if l == nil || l.ID != id {
-		return fmt.Errorf("登录已结束")
+		return msg.LoginEnded.Err()
 	}
 	defer func() {
 		s.loginMu.Lock()
@@ -526,7 +527,7 @@ func (s *Service) WaitLogin(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l.canceled.Load() || s.ctx.Err() != nil {
-		return fmt.Errorf("登录已取消")
+		return msg.LoginCancelled.Err()
 	}
 	if err = s.acceptLogin(target, t, i); err != nil {
 		return err
@@ -543,7 +544,7 @@ func (s *Service) acceptLogin(target string, t Tokens, i Identity) error {
 				return err
 			}
 			if !identityMatches(a, i) {
-				return fmt.Errorf("登录身份与目标账号不匹配，请选择原账号及工作区")
+				return msg.LoginIdentity.Err()
 			}
 		}
 		for n, a := range d.Accounts {
@@ -624,7 +625,7 @@ func (s *Service) prepareAccountLocked(id string, force bool) (Account, error) {
 		return a, err
 	}
 	if !identityMatches(a, i) {
-		return a, s.authenticationFailed(id, "刷新后账号身份改变，请重新登录")
+		return a, s.authenticationFailed(id, msg.RefreshIdentity.Text())
 	}
 	a.Tokens = t
 	a.Email = i.Email
@@ -657,7 +658,7 @@ func (s *Service) authenticated(id string, request func(Account) error) error {
 		}
 		err = request(a)
 		if errors.As(err, &httpErr) && httpErr.Status == http.StatusUnauthorized {
-			return s.authenticationFailed(id, "刷新后认证仍未通过，请重新登录")
+			return s.authenticationFailed(id, msg.RefreshUnauthorized.Text())
 		}
 		return err
 	}
@@ -782,7 +783,7 @@ func (s *Service) Switch(id string, enableFile bool) (SwitchResult, error) {
 	}
 	if mode != "file" {
 		if !enableFile {
-			return SwitchResult{}, fmt.Errorf("请确认将 CLI 凭据存储改为文件存储")
+			return SwitchResult{}, msg.ConfirmFileStore.Err()
 		}
 		if err = s.cli.EnableFileStore(); err != nil {
 			return SwitchResult{}, err
@@ -793,10 +794,10 @@ func (s *Service) Switch(id string, enableFile bool) (SwitchResult, error) {
 		return SwitchResult{}, err
 	}
 	if err = s.cli.Write(a.Tokens); err != nil {
-		return SwitchResult{}, fmt.Errorf("写入 CLI 认证失败: %w", err)
+		return SwitchResult{}, msg.WriteCLI.Err(err)
 	}
 	if err = s.store.Update(func(d *Data) error { d.LastSwitchedID = id; return nil }); err != nil {
-		return SwitchResult{}, fmt.Errorf("CLI 已切换，本地记录保存失败: %w", err)
+		return SwitchResult{}, msg.CLISwitchSave.Err(err)
 	}
 	s.importError = ""
 	s.cliIdentity = Identity{UserID: a.UserID, AccountID: a.AccountID, Email: a.Email, Plan: a.Plan}
@@ -814,7 +815,7 @@ func (s *Service) PrepareConsume(id, creditID string) (ResetRequest, error) {
 	}
 	if a.PendingReset != nil && a.PendingReset.Result == nil {
 		if a.PendingReset.CreditID != creditID && a.PendingReset.Started {
-			return ResetRequest{}, fmt.Errorf("上次消费结果未确定，请先重试原请求")
+			return ResetRequest{}, msg.PendingRedemption.Err()
 		}
 		if a.PendingReset.CreditID == creditID {
 			return *a.PendingReset, nil
@@ -836,7 +837,7 @@ func (s *Service) Consume(id, requestID string) (ConsumeResult, error) {
 		return ConsumeResult{}, err
 	}
 	if a.PendingReset == nil || a.PendingReset.ID != requestID {
-		return ConsumeResult{}, fmt.Errorf("消费请求已失效")
+		return ConsumeResult{}, msg.RedemptionExpired.Err()
 	}
 	if a.PendingReset.Result != nil {
 		return *a.PendingReset.Result, nil
@@ -862,18 +863,18 @@ func (s *Service) Consume(id, requestID string) (ConsumeResult, error) {
 		return e
 	})
 	if err != nil {
-		return result, fmt.Errorf("消费结果未确定，重试将沿用原请求标识: %w", err)
+		return result, msg.RedemptionUnknown.Err(err)
 	}
 	a, err = findAccount(s.store.Snapshot(), id)
 	if err != nil {
 		return result, err
 	}
 	if s.generation != generation || a.PendingReset == nil || a.PendingReset.ID != requestID {
-		return result, fmt.Errorf("服务端已返回 %s，本地数据已改变，未写入消费结果", result.Code)
+		return result, msg.RedemptionChanged.Err(result.Code)
 	}
 	a.PendingReset.Result = &result
 	if err = s.saveAccount(a); err != nil {
-		return result, fmt.Errorf("服务端已返回 %s，保存消费结果失败: %w", result.Code, err)
+		return result, msg.SaveRedemption.Err(result.Code, err)
 	}
 	usageErr := s.refreshUsage(id)
 	creditErr := s.refreshCredits(id)
@@ -894,7 +895,7 @@ func (s *Service) publish() {
 	}
 }
 
-var ErrAccountChanged = errors.New("操作期间账号数据已改变，请重试")
+var ErrAccountChanged = msg.AccountChanged.Err()
 
 func (s *Service) authenticationFailed(id, message string) error {
 	a, err := findAccount(s.store.Snapshot(), id)

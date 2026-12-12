@@ -1,11 +1,12 @@
 package deck
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	msg "codex-deck/internal/message"
 )
 
 func sameAuthPath(left, right string) (bool, error) {
@@ -54,7 +55,7 @@ func (s *Service) ExportAuth(id, path string, overwriteCLI bool) error {
 		return err
 	}
 	if configTarget {
-		return fmt.Errorf("不能覆盖 Codex Deck 配置文件")
+		return msg.OverwriteConfig.Err()
 	}
 	cliTarget, err := s.IsCLIAuthPath(path)
 	if err != nil {
@@ -62,14 +63,14 @@ func (s *Service) ExportAuth(id, path string, overwriteCLI bool) error {
 	}
 	if cliTarget {
 		if !overwriteCLI {
-			return fmt.Errorf("请确认覆盖 CLI 当前凭据")
+			return msg.ConfirmCLICredentials.Err()
 		}
 		mode, err := s.cli.StoreMode()
 		if err != nil {
 			return err
 		}
 		if mode != "file" {
-			return fmt.Errorf("CLI 当前使用 %s 存储，请先通过切换账号改为文件存储", mode)
+			return msg.CLIExportStore.Err(mode)
 		}
 	}
 	account, err := findAccount(s.store.Snapshot(), id)
@@ -87,7 +88,7 @@ func (s *Service) ExportAuth(id, path string, overwriteCLI bool) error {
 		}
 	}
 	if account.AuthError != "" {
-		return fmt.Errorf("账号认证已失效，请重新登录后导出")
+		return msg.ExportExpired.Err()
 	}
 	data, err := encodeCLIAuth(account.Tokens)
 	if err != nil {
@@ -98,7 +99,7 @@ func (s *Service) ExportAuth(id, path string, overwriteCLI bool) error {
 			return err
 		}
 		if err := s.store.Update(func(d *Data) error { d.LastSwitchedID = id; return nil }); err != nil {
-			return fmt.Errorf("CLI 凭据已导出，本地状态保存失败: %w", err)
+			return msg.CLIExportSave.Err(err)
 		}
 		s.cliIdentity = Identity{UserID: account.UserID, AccountID: account.AccountID, Email: account.Email, Plan: account.Plan}
 		s.importError = ""
@@ -106,7 +107,7 @@ func (s *Service) ExportAuth(id, path string, overwriteCLI bool) error {
 		return nil
 	}
 	if err := atomicWrite(path, data); err != nil {
-		return fmt.Errorf("导出认证文件失败: %w", err)
+		return msg.ExportFailed.Err(err)
 	}
 	return nil
 }

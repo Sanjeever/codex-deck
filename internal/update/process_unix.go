@@ -4,10 +4,11 @@ package update
 
 import (
 	"errors"
-	"fmt"
 	"os/exec"
 	"syscall"
 	"time"
+
+	msg "codex-deck/internal/message"
 )
 
 func hideProcess(cmd *exec.Cmd) {}
@@ -23,5 +24,5 @@ func waitParent(pid int) error {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return fmt.Errorf("等待旧程序退出超时")
+	return msg.WaitForExit.Err()
 }

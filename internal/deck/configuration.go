@@ -1,10 +1,11 @@
 package deck
 
 import (
-	"fmt"
 	"strings"
 
 	"codex-deck/internal/network"
+
+	msg "codex-deck/internal/message"
 )
 
 type ConfigurationPreferences struct {
@@ -33,7 +34,7 @@ func validateLanguage(value string) error {
 	case "", "auto", "zh-CN", "en":
 		return nil
 	}
-	return fmt.Errorf("不支持的界面语言")
+	return msg.InvalidLanguage.Err()
 }
 
 func ValidateConfiguration(config Configuration) (Configuration, error) {

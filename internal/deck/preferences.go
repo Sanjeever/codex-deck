@@ -1,6 +1,6 @@
 package deck
 
-import "fmt"
+import msg "codex-deck/internal/message"
 
 func (s *Service) SavePreferences(preferences Preferences) error {
 	s.CancelAutomatic()
@@ -18,10 +18,10 @@ func (s *Service) SavePreferences(preferences Preferences) error {
 
 func validatePreferences(p Preferences) error {
 	if p.LowQuotaThreshold < 0 || p.LowQuotaThreshold > 99 {
-		return fmt.Errorf("低额度阈值应为 1–99%%")
+		return msg.Threshold.Err()
 	}
 	if p.Sort != "" && p.Sort != "name" && p.Sort != "quota" && p.Sort != "five_hour" && p.Sort != "weekly" {
-		return fmt.Errorf("不支持的账号排序")
+		return msg.SortOrder.Err()
 	}
 	return nil
 }

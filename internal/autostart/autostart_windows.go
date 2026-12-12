@@ -2,10 +2,11 @@ package autostart
 
 import (
 	"errors"
-	"fmt"
 	"unicode/utf16"
 
 	"golang.org/x/sys/windows/registry"
+
+	msg "codex-deck/internal/message"
 )
 
 const valueName = "Codex Deck"
@@ -48,7 +49,7 @@ func (m *Manager) Set(enabled bool) error {
 	}
 	command := `"` + m.executable + `" ` + Flag
 	if len(utf16.Encode([]rune(command))) > 260 {
-		return fmt.Errorf("自启动命令超过 Windows Run 项的 260 字符限制")
+		return msg.WindowsRun.Err()
 	}
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, m.path, registry.SET_VALUE)
 	if err != nil {

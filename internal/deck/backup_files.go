@@ -3,7 +3,6 @@ package deck
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/studio-b12/gowebdav"
+
+	msg "codex-deck/internal/message"
 )
 
 const backupTimeLayout = "20060102T150405.000Z"
@@ -73,7 +74,7 @@ func writeSnapshot(ctx context.Context, d Data) (BackupFile, error) {
 	}
 	hostname, err := os.Hostname()
 	if err != nil {
-		return BackupFile{}, fmt.Errorf("读取设备名称失败: %w", err)
+		return BackupFile{}, msg.ReadHostname.Err(err)
 	}
 	at := time.Now().UTC()
 	name := snapshotName(at, hostname)
@@ -105,7 +106,7 @@ func writeSnapshot(ctx context.Context, d Data) (BackupFile, error) {
 		response.Body.Close()
 	}
 	if status < 200 || status >= 300 {
-		return BackupFile{}, fmt.Errorf("WebDAV 备份失败: HTTP %d", status)
+		return BackupFile{}, msg.UploadBackup.Err(status)
 	}
 	return BackupFile{ID: filename, Name: name, Hostname: hostname, CreatedAt: &at, Size: int64(len(body))}, nil
 }
@@ -119,7 +120,7 @@ func listBackupFiles(ctx context.Context, settings Settings) ([]BackupFile, erro
 	client.SetTransport(backupContextTransport{ctx: ctx})
 	entries, err := client.ReadDir("codex-deck")
 	if err != nil && !gowebdav.IsErrNotFound(err) {
-		return nil, fmt.Errorf("读取备份列表失败: %w", err)
+		return nil, msg.ListBackups.Err(err)
 	}
 	files := []BackupFile{}
 	for _, entry := range entries {
@@ -135,7 +136,7 @@ func listBackupFiles(ctx context.Context, settings Settings) ([]BackupFile, erro
 	}
 	entry, err := client.Stat(legacy)
 	if err != nil && !gowebdav.IsErrNotFound(err) {
-		return nil, fmt.Errorf("检查旧版备份失败: %w", err)
+		return nil, msg.LegacyBackup.Err(err)
 	}
 	if err == nil && !entry.IsDir() {
 		file := BackupFile{ID: legacy, Name: path.Base(legacy), Size: entry.Size(), Legacy: true}
@@ -171,7 +172,7 @@ func readSnapshot(ctx context.Context, settings Settings, filename string) (Data
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return Data{}, BackupMetadata{}, nil, fmt.Errorf("WebDAV 下载失败: HTTP %d", response.StatusCode)
+		return Data{}, BackupMetadata{}, nil, msg.DownloadBackup.Err(response.StatusCode)
 	}
 	body, err := io.ReadAll(response.Body)
 	if err != nil {
@@ -179,13 +180,13 @@ func readSnapshot(ctx context.Context, settings Settings, filename string) (Data
 	}
 	d, err := parseBackupData(body)
 	if err != nil {
-		return Data{}, BackupMetadata{}, nil, fmt.Errorf("远端备份无效: %w", err)
+		return Data{}, BackupMetadata{}, nil, msg.RemoteInvalid.Err(err)
 	}
 	var envelope struct {
 		Metadata BackupMetadata `json:"backup_metadata"`
 	}
 	if err := json.Unmarshal(body, &envelope); err != nil {
-		return Data{}, BackupMetadata{}, nil, fmt.Errorf("备份来源信息无效: %w", err)
+		return Data{}, BackupMetadata{}, nil, msg.BackupMetadata.Err(err)
 	}
 	if at, err := http.ParseTime(response.Header.Get("Last-Modified")); err == nil {
 		envelope.Metadata.ModifiedAt = &at

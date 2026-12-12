@@ -2,13 +2,14 @@ package deck
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"codex-deck/internal/network"
+
+	msg "codex-deck/internal/message"
 )
 
 type Store struct {
@@ -30,7 +31,7 @@ func OpenStore(path string) (*Store, error) {
 		s.data, err = parseData(b)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("读取配置失败: %w", err)
+		return nil, msg.ReadConfig.Err(err)
 	}
 	return s, nil
 }
@@ -41,7 +42,7 @@ func validateSettings(s Settings) error {
 	}
 	u, err := url.Parse(s.WebDAVURL)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return fmt.Errorf("WebDAV 地址应为 HTTP 或 HTTPS 目录地址")
+		return msg.WebDAVURL.Err()
 	}
 	return nil
 }
@@ -49,10 +50,10 @@ func validateSettings(s Settings) error {
 func parseData(b []byte) (Data, error) {
 	var d Data
 	if err := json.Unmarshal(b, &d); err != nil {
-		return d, fmt.Errorf("JSON 格式无效: %w", err)
+		return d, msg.InvalidJSON.Err(err)
 	}
 	if d.Version != Version || d.Accounts == nil {
-		return d, fmt.Errorf("不支持的配置格式或版本")
+		return d, msg.ConfigVersion.Err()
 	}
 	if err := validateLanguage(d.Language); err != nil {
 		return d, err
@@ -66,7 +67,7 @@ func parseData(b []byte) (Data, error) {
 		return d, err
 	}
 	if d.Window != nil && (d.Window.Width < 860 || d.Window.Height < 500) {
-		return d, fmt.Errorf("窗口尺寸小于最小值")
+		return d, msg.WindowSize.Err()
 	}
 	if err := validatePreferences(d.Preferences); err != nil {
 		return d, err
@@ -77,11 +78,11 @@ func parseData(b []byte) (Data, error) {
 		i, err := identityFromToken(a.Tokens.IDToken)
 		accessIdentity, accessErr := identityFromToken(a.Tokens.AccessToken)
 		if err != nil || accessErr != nil || a.ID == "" || !identityMatches(a, i) || !identityMatches(a, accessIdentity) || a.Tokens.AccountID != a.AccountID || a.Tokens.ExpiresAt.IsZero() || a.Tokens.RefreshToken == "" {
-			return d, fmt.Errorf("账号记录或认证无效")
+			return d, msg.InvalidAccount.Err()
 		}
 		key := Identity{UserID: a.UserID, AccountID: a.AccountID}
 		if ids[a.ID] || identities[key] {
-			return d, fmt.Errorf("配置包含重复账号")
+			return d, msg.DuplicateAccount.Err()
 		}
 		ids[a.ID], identities[key] = true, true
 	}
@@ -117,7 +118,7 @@ func (s *Store) Update(change func(*Data) error) error {
 		return err
 	}
 	if err = atomicWrite(s.path, b); err != nil {
-		return fmt.Errorf("保存配置失败: %w", err)
+		return msg.SaveConfig.Err(err)
 	}
 	s.data = next
 	return nil

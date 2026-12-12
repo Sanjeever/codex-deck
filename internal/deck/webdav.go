@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,6 +12,8 @@ import (
 	"codex-deck/internal/network"
 
 	"github.com/studio-b12/gowebdav"
+
+	msg "codex-deck/internal/message"
 )
 
 // 同时返回旧版文件位置，用于列出并恢复升级前的备份。
@@ -21,7 +22,7 @@ func webDAVClient(settings Settings) (*gowebdav.Client, string, error) {
 		return nil, "", err
 	}
 	if settings.WebDAVURL == "" {
-		return nil, "", fmt.Errorf("尚未配置 WebDAV")
+		return nil, "", msg.WebDAVMissing.Err()
 	}
 	address, err := url.Parse(settings.WebDAVURL)
 	if err != nil {

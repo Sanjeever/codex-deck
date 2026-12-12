@@ -3,13 +3,14 @@ package deck
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
+
+	msg "codex-deck/internal/message"
 )
 
 type CLI struct{ Home string }
@@ -41,14 +42,14 @@ func (c CLI) config() ([]byte, string, error) {
 	}
 	var config map[string]interface{}
 	if err = toml.Unmarshal(b, &config); err != nil {
-		return nil, "", fmt.Errorf("CLI 配置格式无效: %w", err)
+		return nil, "", msg.CLIConfigFormat.Err(err)
 	}
 	mode := "file"
 	if v, exists := config["cli_auth_credentials_store"]; exists {
 		var ok bool
 		mode, ok = v.(string)
 		if !ok {
-			return nil, "", fmt.Errorf("CLI 凭据存储配置不是字符串")
+			return nil, "", msg.CLIStoreType.Err()
 		}
 	}
 	return b, mode, nil
@@ -86,7 +87,7 @@ func (c CLI) EnableFileStore() error {
 	if err := parser.Error(); err != nil {
 		return err
 	}
-	return fmt.Errorf("未找到 CLI 凭据存储配置项")
+	return msg.MissingStore.Err()
 }
 
 func (c CLI) Read() (*cliAuth, Identity, error) {
@@ -103,7 +104,7 @@ func (c CLI) Read() (*cliAuth, Identity, error) {
 func decodeCLIAuth(b []byte) (*cliAuth, Identity, error) {
 	var auth cliAuth
 	if err := json.Unmarshal(b, &auth); err != nil {
-		return nil, Identity{}, fmt.Errorf("CLI 认证文件格式无效: %w", err)
+		return nil, Identity{}, msg.CLIAuthFormat.Err(err)
 	}
 	if auth.AuthMode != "" && auth.AuthMode != "chatgpt" {
 		return &auth, Identity{}, nil
@@ -116,7 +117,7 @@ func decodeCLIAuth(b []byte) (*cliAuth, Identity, error) {
 		return nil, i, err
 	}
 	if auth.Tokens.AccountID != "" && auth.Tokens.AccountID != i.AccountID {
-		return nil, i, fmt.Errorf("CLI 认证工作区身份不匹配")
+		return nil, i, msg.CLIWorkspaceMismatch.Err()
 	}
 	return &auth, i, nil
 }
@@ -127,7 +128,7 @@ func (c CLI) Write(t Tokens) error {
 		return err
 	}
 	if mode != "file" {
-		return fmt.Errorf("CLI 当前使用 %s 凭据存储，请确认改为文件存储", mode)
+		return msg.CLIConfirmStore.Err(mode)
 	}
 	b, err := encodeCLIAuth(t)
 	if err != nil {
@@ -150,14 +151,14 @@ func (c CLI) ReadAccount() (*Account, error) {
 		return nil, err
 	}
 	if mode != "file" {
-		return nil, fmt.Errorf("CLI 当前使用 %s 凭据存储，无法自动导入文件凭据", mode)
+		return nil, msg.CLIImportStore.Err(mode)
 	}
 	auth, i, err := c.Read()
 	if err != nil || auth == nil {
 		return nil, err
 	}
 	if auth.Tokens == nil || i.UserID == "" {
-		return nil, fmt.Errorf("CLI 当前认证不支持导入 ChatGPT 账号")
+		return nil, msg.CLIUnsupportedLogin.Err()
 	}
 	a, err := accountFromCLI(Account{UserID: i.UserID, AccountID: i.AccountID}, auth, i)
 	if err != nil {
@@ -188,7 +189,7 @@ func (c CLI) ImportCurrent(a Account) (Account, bool, error) {
 func accountFromCLI(a Account, auth *cliAuth, i Identity) (Account, error) {
 	t := auth.Tokens
 	if t.AccessToken == "" || t.RefreshToken == "" {
-		return a, fmt.Errorf("CLI 当前账号认证不完整")
+		return a, msg.CLIIncomplete.Err()
 	}
 	a.Tokens.IDToken = t.IDToken
 	a.Tokens.AccessToken = t.AccessToken
@@ -207,14 +208,14 @@ func accountFromCLI(a Account, auth *cliAuth, i Identity) (Account, error) {
 		return a, err
 	}
 	if !identityMatches(a, accessIdentity) {
-		return a, fmt.Errorf("CLI 访问令牌身份不匹配")
+		return a, msg.CLIAccessMismatch.Err()
 	}
 	exp, err := claims.GetExpirationTime()
 	if err != nil {
 		return a, err
 	}
 	if exp == nil {
-		return a, fmt.Errorf("CLI 访问令牌缺少到期时间")
+		return a, msg.CLIMissingExpiry.Err()
 	}
 	a.Tokens.ExpiresAt = exp.Time
 	a.Email = i.Email
@@ -229,21 +230,21 @@ func (c CLI) WriteIfUnchanged(old Account, next Tokens) error {
 		return err
 	}
 	if mode != "file" {
-		return fmt.Errorf("令牌已保存，CLI 凭据存储已变化，未写回 CLI")
+		return msg.StoreChanged.Err()
 	}
 	auth, i, err := c.Read()
 	if err != nil {
 		return err
 	}
 	if auth == nil || auth.Tokens == nil || !identityMatches(old, i) || auth.Tokens.AccessToken != old.Tokens.AccessToken || auth.Tokens.RefreshToken != old.Tokens.RefreshToken || auth.Tokens.IDToken != old.Tokens.IDToken {
-		return fmt.Errorf("令牌已保存，CLI 认证同时发生变化，未覆盖 CLI 文件")
+		return msg.CredentialsChanged.Err()
 	}
 	lastRefresh := time.Time{}
 	if auth.LastRefresh != nil {
 		lastRefresh = *auth.LastRefresh
 	}
 	if !lastRefresh.Equal(old.Tokens.LastRefresh) {
-		return fmt.Errorf("令牌已保存，CLI 认证同时发生变化，未覆盖 CLI 文件")
+		return msg.CredentialsChanged.Err()
 	}
 	return c.Write(next)
 }

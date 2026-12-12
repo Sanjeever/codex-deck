@@ -2,7 +2,8 @@ package sessions
 
 import (
 	"context"
-	"fmt"
+
+	msg "codex-deck/internal/message"
 )
 
 type request struct {
@@ -32,7 +33,7 @@ func (s *Service) beginRequest(scope string, id uint64) (context.Context, func()
 
 func (s *Service) CancelRequest(scope string, id uint64) error {
 	if scope != "list" && scope != "detail" && scope != "find" {
-		return fmt.Errorf("未知会话请求范围")
+		return msg.UnknownScope.Err()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

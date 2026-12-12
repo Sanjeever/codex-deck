@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,12 +16,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	msg "codex-deck/internal/message"
 )
 
 func trustedDownload(value string) error {
 	u, err := url.Parse(value)
 	if err != nil || u.Scheme != "https" || u.Host != "github.com" || !strings.HasPrefix(u.Path, "/"+Repository+"/releases/download/") {
-		return fmt.Errorf("安装包地址不是项目的 GitHub Release")
+		return msg.PackageURL.Err()
 	}
 	return nil
 }
@@ -33,7 +34,7 @@ func applicationPath(executable string) (string, error) {
 	}
 	app := filepath.Dir(filepath.Dir(filepath.Dir(executable)))
 	if filepath.Ext(app) != ".app" {
-		return "", fmt.Errorf("请从已安装的 .app 更新")
+		return "", msg.InstallApp.Err()
 	}
 	return app, nil
 }
@@ -60,7 +61,7 @@ func (m *Manager) Start(ctx context.Context, beforeExit func() error, quit func(
 	m.mu.Lock()
 	if m.stopping || m.state.Phase != "" || m.assetURL == "" {
 		m.mu.Unlock()
-		return fmt.Errorf("没有可安装的更新")
+		return msg.NoUpdate.Err()
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	m.cancel = cancel
@@ -101,7 +102,7 @@ func (m *Manager) Start(ctx context.Context, beforeExit func() error, quit func(
 	}
 	stage, err := os.MkdirTemp(filepath.Dir(target), ".codex-deck-update-")
 	if err != nil {
-		return fmt.Errorf("安装目录不可写：%w", err)
+		return msg.InstallDirectory.Err(err)
 	}
 	started := false
 	defer func() {
@@ -121,7 +122,7 @@ func (m *Manager) Start(ctx context.Context, beforeExit func() error, quit func(
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("下载安装包失败：HTTP %d", response.StatusCode)
+		return msg.DownloadUpdate.Err(response.StatusCode)
 	}
 	archive := filepath.Join(stage, assetName)
 	file, err := os.OpenFile(archive, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -152,17 +153,17 @@ func (m *Manager) Start(ctx context.Context, beforeExit func() error, quit func(
 	source := filepath.Join(packageDir, name)
 	info, err := os.Stat(source)
 	if err != nil {
-		return fmt.Errorf("安装包结构错误：%w", err)
+		return msg.PackageStructure.Err(err)
 	}
 	if runtime.GOOS == "darwin" {
 		if !info.IsDir() {
-			return fmt.Errorf("安装包缺少 .app")
+			return msg.PackageApp.Err()
 		}
 		if _, err = os.Stat(filepath.Join(source, "Contents", "MacOS", "codex-deck")); err != nil {
 			return err
 		}
 	} else if !info.Mode().IsRegular() {
-		return fmt.Errorf("安装包缺少可执行文件")
+		return msg.PackageExecutable.Err()
 	}
 	helper := filepath.Join(stage, "updater")
 	if runtime.GOOS == "windows" {
@@ -216,7 +217,7 @@ func copyFile(source, target string, mode os.FileMode) error {
 func extract(archive, destination string) error {
 	write := func(name string, mode os.FileMode, input io.Reader) error {
 		if !filepath.IsLocal(name) || mode&os.ModeSymlink != 0 {
-			return fmt.Errorf("安装包包含无效路径：%s", name)
+			return msg.PackagePath.Err(name)
 		}
 		path := filepath.Join(destination, name)
 		if mode.IsDir() {
@@ -273,7 +274,7 @@ func extract(archive, destination string) error {
 		if header.Typeflag == tar.TypeDir {
 			mode |= os.ModeDir
 		} else if header.Typeflag != tar.TypeReg {
-			return fmt.Errorf("安装包包含不支持的文件类型")
+			return msg.PackageFile.Err()
 		}
 		if err = write(header.Name, mode, reader); err != nil {
 			return err
@@ -283,7 +284,7 @@ func extract(archive, destination string) error {
 
 func Apply(arguments []string) error {
 	if len(arguments) != 4 {
-		return fmt.Errorf("更新参数无效")
+		return msg.UpdateArgs.Err()
 	}
 	pid, err := strconv.Atoi(arguments[0])
 	if err != nil {
@@ -291,7 +292,7 @@ func Apply(arguments []string) error {
 	}
 	source, target, stage := arguments[1], arguments[2], arguments[3]
 	if filepath.Dir(stage) != filepath.Dir(target) || !strings.HasPrefix(filepath.Base(stage), ".codex-deck-update-") || filepath.Dir(filepath.Dir(source)) != stage {
-		return fmt.Errorf("更新目录无效")
+		return msg.UpdateDirectory.Err()
 	}
 	if _, err = io.Copy(io.Discard, os.Stdin); err != nil {
 		return err
@@ -325,7 +326,7 @@ func Cleanup(stage string, pid int) error {
 		return err
 	}
 	if filepath.Dir(stage) != filepath.Dir(target) || !strings.HasPrefix(filepath.Base(stage), ".codex-deck-update-") {
-		return fmt.Errorf("更新临时目录无效")
+		return msg.InvalidStage.Err()
 	}
 	if err = waitParent(pid); err != nil {
 		return err

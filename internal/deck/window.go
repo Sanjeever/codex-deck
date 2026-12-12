@@ -1,6 +1,6 @@
 package deck
 
-import "fmt"
+import msg "codex-deck/internal/message"
 
 type WindowState struct {
 	X      int `json:"x"`
@@ -12,7 +12,7 @@ type WindowState struct {
 func (s *Service) WindowState() *WindowState { return s.store.Snapshot().Window }
 func (s *Service) SaveWindow(window WindowState) error {
 	if window.Width < 860 || window.Height < 500 {
-		return fmt.Errorf("窗口尺寸小于最小值")
+		return msg.WindowSize.Err()
 	}
 	return s.store.Update(func(d *Data) error { d.Window = &window; return nil })
 }

@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	msg "codex-deck/internal/message"
 )
 
 const listPageSize = 40
@@ -57,7 +59,7 @@ func NewService(ctx context.Context, codexHome string) *Service {
 func (s *Service) secureOpen(path string) (*os.File, error) {
 	rel, err := filepath.Rel(s.root, path)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-		return nil, fmt.Errorf("会话路径越界")
+		return nil, msg.SessionPath.Err()
 	}
 	check := func() error {
 		current := s.root
@@ -68,7 +70,7 @@ func (s *Service) secureOpen(path string) (*os.File, error) {
 				return err
 			}
 			if info.Mode()&os.ModeSymlink != 0 {
-				return fmt.Errorf("拒绝读取会话目录中的链接")
+				return msg.ReadLink.Err()
 			}
 		}
 		resolvedRoot, err := filepath.EvalSymlinks(s.root)
@@ -81,7 +83,7 @@ func (s *Service) secureOpen(path string) (*os.File, error) {
 		}
 		inside, err := filepath.Rel(resolvedRoot, resolved)
 		if err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) || filepath.IsAbs(inside) {
-			return fmt.Errorf("会话链接指向目录外")
+			return msg.SessionLink.Err()
 		}
 		return nil
 	}
@@ -94,7 +96,7 @@ func (s *Service) secureOpen(path string) (*os.File, error) {
 	}
 	info, err := f.Stat()
 	if err == nil && !info.Mode().IsRegular() {
-		err = fmt.Errorf("会话不是普通文件")
+		err = msg.NotSessionFile.Err()
 	}
 	if err == nil {
 		err = check()
@@ -103,7 +105,7 @@ func (s *Service) secureOpen(path string) (*os.File, error) {
 		var current fs.FileInfo
 		current, err = os.Stat(path)
 		if err == nil && !os.SameFile(info, current) {
-			err = fmt.Errorf("会话文件在打开时被替换，请刷新")
+			err = msg.SessionReplaced.Err()
 		}
 	}
 	if err != nil {
@@ -119,7 +121,7 @@ func sameVersion(a, b fs.FileInfo) bool {
 func (s *Service) label(path string) string {
 	rel, err := filepath.Rel(s.root, path)
 	if err != nil {
-		return "会话目录"
+		return msg.SessionDirectory.Text()
 	}
 	return rel
 }
@@ -158,7 +160,7 @@ func (s *Service) load(ctx context.Context, path string, needDocument bool) (*en
 		}
 		if !sameVersion(info, after) {
 			f.Close()
-			return nil, nil, fmt.Errorf("会话在读取期间发生变化，请重试")
+			return nil, nil, msg.SessionRetry.Err()
 		}
 		if sessionID, err := uuid.Parse(d.summary.ID); err == nil {
 			d.summary.ResumeCommand = "codex resume " + sessionID.String()
@@ -235,7 +237,7 @@ func parseCursor(value, key string, length int) (int, error) {
 	data, err := base64.RawURLEncoding.DecodeString(value)
 	var c pageCursor
 	if err != nil || json.Unmarshal(data, &c) != nil || c.Key != key || c.Offset < 0 || c.Offset >= length {
-		return 0, fmt.Errorf("分页已失效或记录已变化，请刷新后重试")
+		return 0, msg.PaginationExpired.Err()
 	}
 	return c.Offset, nil
 }
@@ -274,10 +276,10 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 		return page, nil
 	}
 	if err != nil {
-		return page, fmt.Errorf("无法读取会话目录：%w", err)
+		return page, msg.ReadDirectory.Err(err)
 	}
 	if rootInfo.Mode()&os.ModeSymlink != 0 || !rootInfo.IsDir() {
-		return page, fmt.Errorf("会话目录必须是普通目录，不能是链接")
+		return page, msg.SessionDirectoryType.Err()
 	}
 	seen := map[string]bool{}
 	projects := map[string]bool{}
@@ -291,20 +293,20 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 		}
 		if walkErr != nil {
 			if path == s.root {
-				return fmt.Errorf("无法读取会话目录：%w", walkErr)
+				return msg.ReadDirectory.Err(walkErr)
 			}
-			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: "无法读取：" + walkErr.Error()})
+			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: msg.ReadFailed.Text() + walkErr.Error()})
 			return nil
 		}
 		if d.Type()&os.ModeSymlink != 0 {
-			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: "拒绝扫描会话目录中的链接"})
+			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: msg.ScanLink.Text()})
 			return nil
 		}
 		if d.IsDir() {
 			return nil
 		}
 		if strings.HasSuffix(d.Name(), ".jsonl.zst") {
-			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: "暂不支持压缩会话 .jsonl.zst，该文件未参与展示或搜索"})
+			page.Issues = append(page.Issues, Issue{File: s.label(path), Message: msg.CompressedSession.Text()})
 			return nil
 		}
 		if !strings.HasSuffix(d.Name(), ".jsonl") {
@@ -431,7 +433,7 @@ func (s *Service) session(ctx context.Context, id string, needDocument bool) (*e
 	e := s.files[id]
 	s.mu.Unlock()
 	if e == nil {
-		return nil, nil, fmt.Errorf("会话未找到，请刷新列表后重试")
+		return nil, nil, msg.SessionMissing.Err()
 	}
 	return s.load(ctx, e.path, needDocument)
 }
@@ -451,7 +453,7 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 	defer done()
 	page := ReadPage{Events: []Event{}, Turns: []Turn{}, Issues: []Issue{}}
 	if query.Filter != "" && query.Filter != "all" && query.Filter != "chat" && query.Filter != "error" {
-		return page, fmt.Errorf("未知事件筛选")
+		return page, msg.UnknownFilter.Err()
 	}
 	e, f, err := s.session(ctx, query.ID, true)
 	if err != nil {
@@ -483,7 +485,7 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 			}
 		}
 		if !found {
-			return page, fmt.Errorf("定位事件不可用，请选择全部事件或刷新")
+			return page, msg.EventUnavailable.Err()
 		}
 	}
 	end := min(start+eventPageSize, len(indices))
@@ -519,7 +521,7 @@ func (s *Service) unchanged(e *entry, f *os.File) error {
 		return err
 	}
 	if !sameVersion(e.info, info) {
-		return fmt.Errorf("会话在读取期间发生变化，请刷新")
+		return msg.SessionChanged.Err()
 	}
 	return nil
 }
@@ -580,7 +582,7 @@ func (s *Service) ReadText(query TextQuery) (TextPage, error) {
 	}
 	defer f.Close()
 	if e.revision != query.Revision {
-		return TextPage{}, fmt.Errorf("会话已变化，请刷新后重新展开内容")
+		return TextPage{}, msg.SessionExpand.Err()
 	}
 	for _, event := range e.doc.events {
 		if event.ID == query.EventID {
@@ -589,13 +591,13 @@ func (s *Service) ReadText(query TextQuery) (TextPage, error) {
 				return TextPage{}, err
 			}
 			if query.Offset < 0 || query.Offset > len([]rune(text)) {
-				return TextPage{}, fmt.Errorf("内容位置无效")
+				return TextPage{}, msg.InvalidOffset.Err()
 			}
 			value, next := chunk(text, query.Offset)
 			return TextPage{Text: value, NextOffset: next}, s.unchanged(e, f)
 		}
 	}
-	return TextPage{}, fmt.Errorf("事件未找到")
+	return TextPage{}, msg.EventMissing.Err()
 }
 
 func (s *Service) searchFile(ctx context.Context, e *entry, search string) (*document, error) {

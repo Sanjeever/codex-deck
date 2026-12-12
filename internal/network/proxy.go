@@ -2,13 +2,14 @@ package network
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	msg "codex-deck/internal/message"
 )
 
 type Config struct {
@@ -29,20 +30,20 @@ func Normalize(config Config) (Config, error) {
 		config.URL = strings.TrimSpace(config.URL)
 		address, err := url.Parse(config.URL)
 		if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Hostname() == "" || address.User != nil || (address.Path != "" && address.Path != "/") || address.RawQuery != "" || address.Fragment != "" {
-			return Config{}, fmt.Errorf("代理地址应为 http://主机:端口 或 https://主机:端口，认证信息请单独填写")
+			return Config{}, msg.ProxyURL.Err()
 		}
 		if address.Port() != "" {
 			port, err := strconv.Atoi(address.Port())
 			if err != nil || port < 1 || port > 65535 {
-				return Config{}, fmt.Errorf("代理端口应为 1–65535")
+				return Config{}, msg.ProxyPort.Err()
 			}
 		}
 		if config.Password != "" && config.Username == "" {
-			return Config{}, fmt.Errorf("使用代理密码时请填写用户名")
+			return Config{}, msg.ProxyUsername.Err()
 		}
 		return config, nil
 	default:
-		return Config{}, fmt.Errorf("不支持的代理模式")
+		return Config{}, msg.ProxyMode.Err()
 	}
 }
 
@@ -96,9 +97,9 @@ func (r *Router) RoundTrip(request *http.Request) (*http.Response, error) {
 	route := r.active.Load()
 	response, err := route.transport.RoundTrip(request)
 	if err != nil && route.config.Password != "" {
-		text := strings.ReplaceAll(err.Error(), route.config.Password, "[已隐藏]")
-		text = strings.ReplaceAll(text, url.QueryEscape(route.config.Password), "[已隐藏]")
-		text = strings.ReplaceAll(text, url.UserPassword(route.config.Username, route.config.Password).String(), "[已隐藏]")
+		text := strings.ReplaceAll(err.Error(), route.config.Password, msg.Redacted.Text())
+		text = strings.ReplaceAll(text, url.QueryEscape(route.config.Password), msg.Redacted.Text())
+		text = strings.ReplaceAll(text, url.UserPassword(route.config.Username, route.config.Password).String(), msg.Redacted.Text())
 		return response, &proxyError{cause: err, text: text}
 	}
 	return response, err
@@ -140,11 +141,11 @@ func Probe(ctx context.Context, config Config) error {
 	request.Header.Set("User-Agent", "Codex-Deck")
 	response, err := client.Do(request)
 	if err != nil {
-		return fmt.Errorf("连接测试失败: %w", err)
+		return msg.TestConnection.Err(err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("连接测试失败: HTTP %d", response.StatusCode)
+		return msg.TestStatus.Err(response.StatusCode)
 	}
 	return nil
 }

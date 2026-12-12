@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	msg "codex-deck/internal/message"
 )
 
 type NotificationMark struct {
@@ -42,7 +44,7 @@ func quotaNotice(window *Window, mark *NotificationMark, at time.Time, threshold
 		return ""
 	}
 	mark.Sent = true
-	return fmt.Sprintf("%s 剩余 %.1f%%", label, window.RemainingPercent)
+	return msg.Remaining.Text(label, fmt.Sprintf("%.1f", window.RemainingPercent))
 }
 
 func (s *Service) lowQuotaNotice(a *Account, p Preferences) string {
@@ -67,7 +69,7 @@ func (s *Service) lowQuotaNotice(a *Account, p Preferences) string {
 	if len(messages) == 0 {
 		return ""
 	}
-	return "当前账号 · " + strings.Join(messages, "；")
+	return msg.CurrentAccount.Text() + strings.Join(messages, "；")
 }
 
 func (s *Service) sendQuotaNotice(body string) {
@@ -79,7 +81,7 @@ func (s *Service) sendQuotaNotice(body string) {
 	go func() {
 		defer s.notificationWorkers.Done()
 		if err := notify(body); err != nil {
-			s.SetDesktopError(fmt.Errorf("低额度通知失败: %w", err))
+			s.SetDesktopError(msg.NotifyQuota.Err(err))
 		}
 	}()
 }

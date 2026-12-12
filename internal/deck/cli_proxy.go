@@ -1,7 +1,6 @@
 package deck
 
 import (
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -11,6 +10,8 @@ import (
 
 	"codex-deck/internal/network"
 	"github.com/joho/godotenv"
+
+	msg "codex-deck/internal/message"
 )
 
 type CLIProxyVariable struct {
@@ -46,7 +47,7 @@ func managedProxyKey(key string) bool {
 func cliEnvStatements(data []byte) ([]cliEnvStatement, error) {
 	if _, err := godotenv.Unmarshal(string(data)); err != nil {
 		// dotenv 解析错误可能含其他变量的秘密值，不将原文传给前端。
-		return nil, fmt.Errorf("CLI 环境文件格式无效，请检查变量赋值与引号")
+		return nil, msg.CLIEnvInvalid.Err()
 	}
 	var statements []cliEnvStatement
 	var pending strings.Builder
@@ -59,7 +60,7 @@ func cliEnvStatements(data []byte) ([]cliEnvStatement, error) {
 			continue // 多行引号值交由 dotenv 库识别完整语句。
 		}
 		if len(values) > 1 {
-			return nil, fmt.Errorf("CLI 环境文件应每行只声明一个变量")
+			return nil, msg.CLIEnvLine.Err()
 		}
 		statement := cliEnvStatement{raw: pending.String()}
 		for key, value := range values {
@@ -68,7 +69,7 @@ func cliEnvStatements(data []byte) ([]cliEnvStatement, error) {
 		if managedProxyKey(statement.key) {
 			resolved, err := godotenv.Unmarshal(string(data[:offset]))
 			if err != nil {
-				return nil, fmt.Errorf("CLI 代理变量解析失败")
+				return nil, msg.CLIProxyParse.Err()
 			}
 			statement.value = resolved[statement.key]
 			statement.prefix = envAssignment.FindString(statement.raw)
@@ -96,7 +97,7 @@ func (c CLI) proxyFile() ([]byte, []cliEnvStatement, error) {
 		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("读取 CLI 环境文件失败: %w", err)
+		return nil, nil, msg.ReadEnv.Err(err)
 	}
 	statements, err := cliEnvStatements(data)
 	return data, statements, err
@@ -123,7 +124,7 @@ func (c CLI) ReadProxy() (CLIProxyState, error) {
 func CLIProxyNetwork(address string) (network.Config, error) {
 	parsed, err := url.Parse(strings.TrimSpace(address))
 	if err != nil {
-		return network.Config{}, fmt.Errorf("CLI 代理地址格式无效")
+		return network.Config{}, msg.CLIProxyURL.Err()
 	}
 	config := network.Config{Mode: "custom"}
 	if parsed.User != nil {
@@ -146,7 +147,7 @@ func (c CLI) SaveProxy(change CLIProxyChange) (CLIProxyState, error) {
 		return CLIProxyState{}, err
 	}
 	if !slices.Equal(c.proxyState(statements).Variables, change.Expected) {
-		return CLIProxyState{}, fmt.Errorf("CLI 代理配置已被其他程序修改，请重新读取后保存")
+		return CLIProxyState{}, msg.CLIProxyChanged.Err()
 	}
 	if change.Remove && len(change.Expected) == 0 {
 		return c.proxyState(statements), nil
@@ -198,7 +199,7 @@ func (c CLI) SaveProxy(change CLIProxyChange) (CLIProxyState, error) {
 		return CLIProxyState{}, err
 	}
 	if err := atomicWrite(filepath.Join(c.Home, ".env"), updated); err != nil {
-		return CLIProxyState{}, fmt.Errorf("保存 CLI 代理失败: %w", err)
+		return CLIProxyState{}, msg.SaveCLIProxy.Err(err)
 	}
 	return c.proxyState(parsed), nil
 }

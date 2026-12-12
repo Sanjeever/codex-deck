@@ -8,6 +8,8 @@ import (
 
 	"gopkg.in/ini.v1"
 	"howett.net/plist"
+
+	msg "codex-deck/internal/message"
 )
 
 type launchAgent struct {
@@ -30,7 +32,7 @@ func (m *Manager) plistEnabled() (bool, error) {
 		return false, err
 	}
 	if job.Label != label || len(job.ProgramArguments) == 0 {
-		return false, fmt.Errorf("自启动 LaunchAgent 缺少正确的标识或启动命令")
+		return false, msg.LaunchAgent.Err()
 	}
 	return job.RunAtLoad && !job.Disabled, nil
 }
@@ -65,7 +67,7 @@ func (m *Manager) desktopEnabled() (bool, error) {
 		return false, err
 	}
 	if section.Key("Type").String() != "Application" || section.Key("Exec").String() == "" {
-		return false, fmt.Errorf("自启动桌面条目缺少应用类型或启动命令")
+		return false, msg.DesktopEntry.Err()
 	}
 	for _, name := range []string{"Hidden", "X-GNOME-Autostart-enabled"} {
 		if !section.HasKey(name) {
@@ -87,7 +89,7 @@ func (m *Manager) setDesktop(enabled bool) error {
 		return removeRegistration(m.path)
 	}
 	if strings.Contains(m.executable, "=") {
-		return fmt.Errorf("桌面自启动规范不支持程序路径中的等号")
+		return msg.StartupPath.Err()
 	}
 	file := ini.Empty(desktopOptions)
 	section := file.Section("Desktop Entry")

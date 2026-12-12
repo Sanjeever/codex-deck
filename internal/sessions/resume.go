@@ -1,10 +1,11 @@
 package sessions
 
 import (
-	"fmt"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	msg "codex-deck/internal/message"
 )
 
 type ResumePlan struct {
@@ -20,10 +21,10 @@ func (s *Service) PrepareResume(id string) (ResumePlan, error) {
 	}
 	defer f.Close()
 	if e.summary.ResumeCommand == "" {
-		return ResumePlan{}, fmt.Errorf("会话未记录有效的 Codex ID")
+		return ResumePlan{}, msg.SessionID.Err()
 	}
 	if e.summary.Project == "" {
-		return ResumePlan{}, fmt.Errorf("会话未记录工作目录")
+		return ResumePlan{}, msg.WorkingDirectory.Err()
 	}
 	if err := s.unchanged(e, f); err != nil {
 		return ResumePlan{}, err

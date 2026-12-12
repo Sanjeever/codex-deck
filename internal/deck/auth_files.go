@@ -1,11 +1,12 @@
 package deck
 
 import (
-	"fmt"
 	"os"
 	"strings"
 
 	"github.com/google/uuid"
+
+	msg "codex-deck/internal/message"
 )
 
 type AuthImportPreview struct {
@@ -25,24 +26,24 @@ type pendingAuthImport struct {
 func readAuthAccount(path string) (Account, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Account{}, fmt.Errorf("读取认证文件失败: %w", err)
+		return Account{}, msg.ReadAuth.Err(err)
 	}
 	auth, identity, err := decodeCLIAuth(data)
 	if err != nil {
 		return Account{}, err
 	}
 	if auth == nil || auth.Tokens == nil || identity.UserID == "" || (auth.APIKey != nil && *auth.APIKey != "") {
-		return Account{}, fmt.Errorf("仅支持 ChatGPT 账号的 auth.json")
+		return Account{}, msg.AuthType.Err()
 	}
 	if strings.TrimSpace(auth.Tokens.RefreshToken) == "" {
-		return Account{}, fmt.Errorf("认证文件缺少刷新令牌")
+		return Account{}, msg.MissingRefresh.Err()
 	}
 	return accountFromCLI(Account{UserID: identity.UserID, AccountID: identity.AccountID}, auth, identity)
 }
 
 func rejectOlderAuth(imported, existing Tokens) error {
 	if !imported.LastRefresh.IsZero() && !existing.LastRefresh.IsZero() && imported.LastRefresh.Before(existing.LastRefresh) {
-		return fmt.Errorf("导入凭据早于已保存凭据，请选择更新的 auth.json")
+		return msg.OlderAuth.Err()
 	}
 	return nil
 }
@@ -90,7 +91,7 @@ func (s *Service) ConfirmAuthImport(id string) error {
 	defer s.mu.Unlock()
 	pending := s.authImport
 	if pending == nil || pending.id != id || pending.generation != s.generation {
-		return fmt.Errorf("导入预览已失效，请重新选择文件")
+		return msg.ImportExpired.Err()
 	}
 	account := pending.account
 	identity := Identity{UserID: account.UserID, AccountID: account.AccountID, Email: account.Email, Plan: account.Plan}
@@ -100,7 +101,7 @@ func (s *Service) ConfirmAuthImport(id string) error {
 			continue
 		}
 		if existing.ID != pending.existingID {
-			return fmt.Errorf("账号列表已变化，请重新导入")
+			return msg.AccountsChanged.Err()
 		}
 		if sameCredentials(account.Tokens, existing.Tokens) {
 			s.authImport = nil
@@ -114,7 +115,7 @@ func (s *Service) ConfirmAuthImport(id string) error {
 		break
 	}
 	if pending.existingID != "" && !found {
-		return fmt.Errorf("账号已移除，请重新导入")
+		return msg.ReimportAccount.Err()
 	}
 	if err := s.acceptLogin(pending.existingID, account.Tokens, identity); err != nil {
 		return err

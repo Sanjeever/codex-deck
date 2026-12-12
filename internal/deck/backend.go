@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	msg "codex-deck/internal/message"
 )
 
 type Backend struct {
@@ -43,16 +45,16 @@ func (b Backend) Usage(ctx context.Context, a Account) (*Usage, error) {
 		return nil, err
 	}
 	if payload.Plan == "" && payload.RateLimit == nil && payload.ResetCredits == nil {
-		return nil, fmt.Errorf("用量响应缺少套餐、窗口和重置卡信息")
+		return nil, msg.MissingUsage.Err()
 	}
 	if (payload.AccountID != "" && payload.AccountID != a.AccountID) || (payload.UserID != "" && payload.UserID != a.UserID) {
-		return nil, fmt.Errorf("用量响应账号身份不匹配")
+		return nil, msg.UsageIdentity.Err()
 	}
 	u := &Usage{Plan: payload.Plan, QueriedAt: time.Now().UTC()}
 	if payload.ResetCredits != nil {
 		u.ResetCredits = payload.ResetCredits.AvailableCount
 		if u.ResetCredits != nil && *u.ResetCredits < 0 {
-			return nil, fmt.Errorf("重置卡数量无效")
+			return nil, msg.InvalidCredits.Err()
 		}
 	}
 	if payload.RateLimit != nil {
@@ -64,10 +66,10 @@ func (b Backend) Usage(ctx context.Context, a Account) (*Usage, error) {
 				continue
 			}
 			if window.UsedPercent == nil {
-				return nil, fmt.Errorf("用量窗口缺少已用比例")
+				return nil, msg.MissingRatio.Err()
 			}
 			if *window.UsedPercent < 0 || *window.UsedPercent > 100 {
-				return nil, fmt.Errorf("用量窗口比例无效")
+				return nil, msg.UsageRatio.Err()
 			}
 			w := &Window{RemainingPercent: 100 - *window.UsedPercent}
 			if window.ResetAt != nil {
@@ -96,7 +98,7 @@ func (b Backend) Credits(ctx context.Context, a Account) (*Credits, error) {
 		return nil, err
 	}
 	if payload.AvailableCount == nil || *payload.AvailableCount < 0 {
-		return nil, fmt.Errorf("重置卡响应缺少有效数量")
+		return nil, msg.CreditResponse.Err()
 	}
 	return &Credits{AvailableCount: *payload.AvailableCount, Credits: payload.Credits, QueriedAt: time.Now().UTC()}, nil
 }
@@ -124,6 +126,6 @@ func (b Backend) Consume(ctx context.Context, a Account, requestID, creditID str
 	case "reset", "already_redeemed", "nothing_to_reset", "no_credit":
 		return result, nil
 	default:
-		return result, fmt.Errorf("未知的重置卡消费结果: %q", result.Code)
+		return result, msg.RedemptionCode.Err(fmt.Sprintf("%q", result.Code))
 	}
 }

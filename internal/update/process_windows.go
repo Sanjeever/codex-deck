@@ -1,10 +1,11 @@
 package update
 
 import (
-	"fmt"
 	"golang.org/x/sys/windows"
 	"os/exec"
 	"syscall"
+
+	msg "codex-deck/internal/message"
 )
 
 func hideProcess(cmd *exec.Cmd) {
@@ -24,7 +25,7 @@ func waitParent(pid int) error {
 		return err
 	}
 	if result != windows.WAIT_OBJECT_0 {
-		return fmt.Errorf("等待旧程序退出超时")
+		return msg.WaitForExit.Err()
 	}
 	return nil
 }

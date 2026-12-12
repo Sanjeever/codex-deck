@@ -1,8 +1,9 @@
 package deck
 
 import (
-	"fmt"
 	"github.com/golang-jwt/jwt/v5"
+
+	msg "codex-deck/internal/message"
 )
 
 type Identity struct {
@@ -17,7 +18,7 @@ func tokenClaims(token string) (jwt.MapClaims, error) {
 	// 只解码 JWT 身份元数据，不验证签名；本地导入的令牌仍需后续服务端请求验证有效性。
 	_, _, err := jwt.NewParser().ParseUnverified(token, claims)
 	if err != nil {
-		return nil, fmt.Errorf("认证令牌格式无效: %w", err)
+		return nil, msg.TokenFormat.Err(err)
 	}
 	return claims, nil
 }
@@ -41,10 +42,10 @@ func identityFromToken(token string) (Identity, error) {
 		i.Email = value(profile, "email")
 	}
 	if i.UserID == "" || i.AccountID == "" {
-		return i, fmt.Errorf("认证令牌缺少用户或工作区身份")
+		return i, msg.TokenIdentity.Err()
 	}
 	if fedramp, _ := auth["chatgpt_account_is_fedramp"].(bool); fedramp {
-		return i, fmt.Errorf("当前版本不支持 FedRAMP 工作区")
+		return i, msg.FedRAMP.Err()
 	}
 	return i, nil
 }

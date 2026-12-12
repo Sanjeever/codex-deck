@@ -7,13 +7,14 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	msg "codex-deck/internal/message"
 )
 
 // Protocol checked against openai/codex 9167a0b2d4a74d44a4d388057d304682e47313c6:
@@ -88,7 +89,7 @@ func walkRecords(ctx context.Context, f *os.File, summary bool, visit func(recor
 			return false, err
 		}
 		if tooLarge {
-			problem(line, "记录超过 16 MiB 读取上限，该行未参与展示或搜索")
+			problem(line, msg.RecordSize.Text())
 		} else if len(bytes.TrimSpace(data)) > 0 {
 			var entry record
 			var decodeErr error
@@ -102,9 +103,9 @@ func walkRecords(ctx context.Context, f *os.File, summary bool, visit func(recor
 				if errors.Is(err, io.EOF) && !bytes.HasSuffix(data, []byte{'\n'}) && strings.Contains(decodeErr.Error(), "unexpected end") {
 					return true, nil
 				}
-				problem(line, "JSON 记录损坏")
+				problem(line, msg.BrokenRecord.Text())
 			} else if entry.Type == "" || (entry.fields == nil && (len(entry.Payload) == 0 || bytes.Equal(entry.Payload, []byte("null")))) {
-				problem(line, "记录缺少 type 或 payload")
+				problem(line, msg.MissingFields.Text())
 			} else if visitErr := visit(entry, sourceRef{start, len(data)}, line); visitErr != nil {
 				return false, visitErr
 			}
@@ -184,9 +185,9 @@ func readRollout(ctx context.Context, f *os.File, file string, index bool, searc
 			p = object(r.Payload)
 		}
 		if p == nil {
-			canonical.issue(line, "payload 必须是对象")
+			canonical.issue(line, msg.PayloadObject.Text())
 			if fallback != nil {
-				fallback.issue(line, "payload 必须是对象")
+				fallback.issue(line, msg.PayloadObject.Text())
 			}
 			return nil
 		}
@@ -214,10 +215,10 @@ func readRollout(ctx context.Context, f *os.File, file string, index bool, searc
 	}
 	b.d.pending = pending
 	if pending {
-		b.issue(0, "末尾记录尚未写完；已展示此前完整记录，刷新可重新读取")
+		b.issue(0, msg.PartialRecord.Text())
 	}
 	if b.d.summary.ID == "" {
-		return nil, fmt.Errorf("缺少可识别的 session_meta.id")
+		return nil, msg.MissingSessionMeta.Err()
 	}
 	b.d.summary.TurnCount = len(b.d.turns)
 	if !index {
@@ -257,7 +258,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 	d := b.d
 	timestamp := validTime(r.Timestamp)
 	if r.Timestamp != "" && timestamp == "" {
-		b.issue(line, "记录时间格式不可识别")
+		b.issue(line, msg.RecordTime.Text())
 	}
 	if newer(timestamp, d.summary.UpdatedAt) {
 		d.summary.UpdatedAt = timestamp
@@ -269,7 +270,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 			d.summary.Project = str(p, "cwd")
 			d.summary.CreatedAt = validTime(str(p, "timestamp"))
 			if len(p["history_base"]) > 0 && string(p["history_base"]) != "null" {
-				b.issue(line, "此会话引用继承历史；当前只展示本文件记录")
+				b.issue(line, msg.Inherited.Text())
 			}
 		}
 		return
@@ -287,7 +288,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 		return
 	}
 	if (kind == "user" || kind == "assistant") && text == "" {
-		b.issue(line, "消息未记录可展示文本")
+		b.issue(line, msg.NoMessageText.Text())
 	}
 	if r.Type == "event_msg" {
 		if id := str(p, "turn_id"); id != "" {
@@ -310,7 +311,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 	if output && callID != "" {
 		call, ok := b.calls[callID]
 		if ok && call.sources >= 2 && r.Type == "response_item" {
-			b.issue(line, "同一工具调用记录了额外结果，保留为独立事件")
+			b.issue(line, msg.ExtraToolResult.Text())
 		} else if ok {
 			if call.sources < 2 && b.search != "" {
 				delete(b.matches, call.offset)
@@ -334,7 +335,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 			return
 		}
 		if !ok {
-			b.issue(line, "工具结果缺少对应调用，保留独立结果")
+			b.issue(line, msg.UnpairedResult.Text())
 		}
 	}
 	if kind == "user" {
@@ -366,7 +367,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 		}
 	}
 	if kind == "unknown" {
-		b.issue(line, "未支持的事件："+name)
+		b.issue(line, msg.UnknownEvent.Text()+name)
 	}
 	b.match(ref.offset, b.turn, name, text)
 	if b.index {
@@ -414,7 +415,7 @@ func contentText(raw json.RawMessage) string {
 		if text := str(item, "text"); text != "" {
 			parts = append(parts, text)
 		} else {
-			parts = append(parts, "[非文本内容："+str(item, "type")+"]")
+			parts = append(parts, msg.NonText.Text()+str(item, "type")+"]")
 		}
 	}
 	return strings.Join(parts, "\n")
@@ -430,7 +431,7 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 	typ := str(p, "type")
 	status = "unknown"
 	if r.Type == "compacted" {
-		return "notice", "上下文压缩", str(p, "message"), "", "", false
+		return "notice", msg.Compaction.Text(), str(p, "message"), "", "", false
 	}
 	if r.Type == "response_item" {
 		switch typ {
@@ -445,7 +446,7 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 			if text == "" {
 				return
 			}
-			return "notice", "已记录的推理摘要", text, "", "", false
+			return "notice", msg.ReasoningSummary.Text(), text, "", "", false
 		case "function_call", "custom_tool_call", "local_shell_call":
 			text = str(p, "arguments")
 			if typ == "custom_tool_call" {
@@ -459,7 +460,7 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 			text = contentText(p["output"])
 			return "tool", str(p, "name"), text, str(p, "call_id"), resultStatus(text), true
 		case "compaction", "context_compaction":
-			return "notice", "上下文压缩", "记录包含压缩标记", "", "", false
+			return "notice", msg.Compaction.Text(), msg.CompactionMarker.Text(), "", "", false
 		}
 	}
 	if r.Type == "event_msg" {
@@ -469,15 +470,15 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 		case "agent_message":
 			return "assistant", "", str(p, "message"), "", "", false
 		case "agent_reasoning":
-			return "notice", "已记录的推理摘要", str(p, "text"), "", "", false
+			return "notice", msg.ReasoningSummary.Text(), str(p, "text"), "", "", false
 		case "agent_reasoning_raw_content", "token_count", "task_started", "task_complete", "turn_started", "turn_complete", "context_compacted":
 			return
 		case "turn_aborted":
-			return "notice", "轮次中断", str(p, "reason"), "", "error", false
+			return "notice", msg.TurnInterrupted.Text(), str(p, "reason"), "", "error", false
 		case "error", "warning":
 			return "notice", typ, str(p, "message"), "", "error", false
 		case "exec_command_end":
-			return "tool", "执行结果", str(p, "aggregated_output"), str(p, "call_id"), exitStatus(p["exit_code"]), true
+			return "tool", msg.CommandResult.Text(), str(p, "aggregated_output"), str(p, "call_id"), exitStatus(p["exit_code"]), true
 		case "patch_apply_end":
 			var success *bool
 			_ = json.Unmarshal(p["success"], &success)
@@ -491,7 +492,7 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 			return "tool", "apply_patch", str(p, "stdout") + str(p, "stderr"), str(p, "call_id"), status, true
 		case "mcp_tool_call_end":
 			result := object(p["result"])
-			return "tool", "MCP 结果", string(p["result"]), str(p, "call_id"), resultStatus(string(result["Ok"])), true
+			return "tool", msg.MCPResult.Text(), string(p["result"]), str(p, "call_id"), resultStatus(string(result["Ok"])), true
 		case "item_completed":
 			item := object(p["item"])
 			name = str(item, "type")
@@ -502,11 +503,11 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 			case "AgentMessage":
 				return "assistant", "", contentText(item["content"]), "", "", false
 			case "CommandExecution":
-				return "tool", "执行命令", contentText(item["command"]) + "\n\n" + str(item, "aggregated_output"), callID, exitStatus(item["exit_code"]), false
+				return "tool", msg.Command.Text(), contentText(item["command"]) + "\n\n" + str(item, "aggregated_output"), callID, exitStatus(item["exit_code"]), false
 			case "FunctionCallOutput":
 				return "tool", str(item, "name"), contentText(item["output"]), callID, resultStatus(contentText(item["output"])), true
 			case "Plan":
-				return "notice", "计划", string(p["item"]), "", "", false
+				return "notice", msg.Plan.Text(), string(p["item"]), "", "", false
 			}
 		}
 	}
@@ -575,7 +576,7 @@ func eventText(f *os.File, e indexedEvent) (string, error) {
 		}
 		var r record
 		if err := json.Unmarshal(data, &r); err != nil {
-			return "", fmt.Errorf("记录已变化，请刷新会话")
+			return "", msg.RecordChanged.Err()
 		}
 		_, _, text, _, _, _ := normalize(r)
 		parts = append(parts, text)

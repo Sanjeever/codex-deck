@@ -1,13 +1,14 @@
 package deck
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	msg "codex-deck/internal/message"
 )
 
 func existingDirectory(directory string) (string, error) {
@@ -15,7 +16,7 @@ func existingDirectory(directory string) (string, error) {
 		info, err := os.Stat(directory)
 		if err == nil {
 			if !info.IsDir() {
-				return "", fmt.Errorf("CLI 路径不是目录")
+				return "", msg.CLIDirectory.Err()
 			}
 			return directory, nil
 		}
@@ -69,7 +70,7 @@ func (s *Service) StartWatching() error {
 					return
 				}
 				s.mu.Lock()
-				s.watchError = fmt.Sprintf("监听 CLI 认证失败: %v", err)
+				s.watchError = msg.WatchCLI.Text(err)
 				s.publish()
 				s.mu.Unlock()
 			case <-timer.C:
@@ -84,7 +85,7 @@ func (s *Service) StartWatching() error {
 				s.CancelAutomatic()
 				s.mu.Lock()
 				if err != nil {
-					s.watchError = fmt.Sprintf("监听 CLI 认证失败: %v", err)
+					s.watchError = msg.WatchCLI.Text(err)
 				} else {
 					s.watchError = ""
 					s.syncCLIAccount(true)

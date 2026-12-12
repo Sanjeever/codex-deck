@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	msg "codex-deck/internal/message"
 )
 
 type HTTPError struct {
@@ -33,12 +35,12 @@ func requestJSON(ctx context.Context, client *http.Client, method, endpoint, con
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("网络请求失败: %w", err)
+		return nil, msg.NetworkRequest.Err(err)
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("读取 HTTP 响应失败: %w", err)
+		return nil, msg.ReadResponse.Err(err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		e := &HTTPError{Status: resp.StatusCode, Message: http.StatusText(resp.StatusCode)}
@@ -71,13 +73,13 @@ func requestJSON(ctx context.Context, client *http.Client, method, endpoint, con
 		// 服务端错误可能包含请求令牌，不能把这些值送入界面。
 		for _, secret := range headers {
 			if strings.HasPrefix(secret, "Bearer ") {
-				e.Message = strings.ReplaceAll(e.Message, strings.TrimPrefix(secret, "Bearer "), "[已隐藏]")
+				e.Message = strings.ReplaceAll(e.Message, strings.TrimPrefix(secret, "Bearer "), msg.Redacted.Text())
 			}
 		}
 		return nil, e
 	}
 	if err := json.Unmarshal(b, result); err != nil {
-		return nil, fmt.Errorf("HTTP 响应不是有效 JSON: %w", err)
+		return nil, msg.ResponseJSON.Err(err)
 	}
 	return b, nil
 }

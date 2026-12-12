@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -14,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/oauth2"
+
+	msg "codex-deck/internal/message"
 )
 
 const OAuthClientID = "app_EMoamEEZ73f0CkXaXp7hrann"
@@ -50,7 +51,7 @@ func (o OAuth) Start(ctx context.Context) (*Login, error) {
 func (o OAuth) startAt(ctx context.Context, address, redirect string) (*Login, error) {
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
-		return nil, fmt.Errorf("无法监听登录回调，请释放 1455 端口: %w", err)
+		return nil, msg.ListenCallback.Err(err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	l := &Login{ID: uuid.NewString(), ctx: ctx, cancel: cancel, result: make(chan loginResult, 1), verifier: oauth2.GenerateVerifier(), redirect: redirect, address: listener.Addr().String()}
@@ -61,29 +62,29 @@ func (o OAuth) startAt(ctx context.Context, address, redirect string) (*Login, e
 	mux := http.NewServeMux()
 	mux.HandleFunc("/auth/callback", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
-			http.Error(w, "请求方法无效", 405)
+			http.Error(w, msg.InvalidMethod.Text(), 405)
 			return
 		}
 		q := r.URL.Query()
 		if q.Get("state") != state {
-			http.Error(w, "登录状态不匹配", 400)
+			http.Error(w, msg.LoginState.Text(), 400)
 			return
 		}
 		result := loginResult{code: q.Get("code")}
 		if q.Get("error") != "" {
-			result.err = fmt.Errorf("授权失败: %s", q.Get("error"))
+			result.err = msg.Authorization.Err(q.Get("error"))
 		} else if result.code == "" {
-			http.Error(w, "缺少授权码", 400)
+			http.Error(w, msg.MissingAuthCode.Text(), 400)
 			return
 		}
 		once.Do(func() { l.result <- result })
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte("<!doctype html><html lang=zh-CN><title>Codex Deck</title><body>授权回调已收到，请返回 Codex Deck 查看结果。</body></html>"))
+		_, _ = w.Write([]byte(msg.CallbackReceived.Text()))
 	})
 	l.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := l.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			once.Do(func() { l.result <- loginResult{err: fmt.Errorf("登录回调失败: %w", err)} })
+			once.Do(func() { l.result <- loginResult{err: msg.LoginCallback.Err(err)} })
 		}
 	}()
 	go func() { <-ctx.Done(); _ = l.server.Close() }()
@@ -96,13 +97,13 @@ func (o OAuth) Wait(l *Login) (Tokens, Identity, error) {
 	l.waitMu.Lock()
 	defer l.waitMu.Unlock()
 	if l.waited {
-		return Tokens{}, Identity{}, fmt.Errorf("登录结果已处理")
+		return Tokens{}, Identity{}, msg.LoginProcessed.Err()
 	}
 	l.waited = true
 	defer l.cancel()
 	select {
 	case <-l.ctx.Done():
-		return Tokens{}, Identity{}, fmt.Errorf("登录已取消或超时")
+		return Tokens{}, Identity{}, msg.LoginTimeout.Err()
 	case result := <-l.result:
 		if result.err != nil {
 			return Tokens{}, Identity{}, result.err
@@ -130,11 +131,11 @@ func (o OAuth) Refresh(ctx context.Context, old Tokens) (Tokens, Identity, error
 		if errors.As(err, &httpErr) {
 			switch httpErr.Code {
 			case "refresh_token_expired":
-				return t, i, &AuthenticationError{Message: "刷新令牌已过期，请重新登录"}
+				return t, i, &AuthenticationError{Message: msg.ExpiredRefresh.Text()}
 			case "refresh_token_reused":
-				return t, i, &AuthenticationError{Message: "刷新令牌已被使用，请重新登录"}
+				return t, i, &AuthenticationError{Message: msg.ReusedRefresh.Text()}
 			case "refresh_token_invalidated", "invalid_grant":
-				return t, i, &AuthenticationError{Message: "刷新令牌已失效，请重新登录"}
+				return t, i, &AuthenticationError{Message: msg.InvalidRefresh.Text()}
 			}
 		}
 	}
@@ -158,7 +159,7 @@ func (o OAuth) exchange(ctx context.Context, body []byte, contentType string, ol
 		t.RefreshToken = response.RefreshToken
 	}
 	if t.IDToken == "" || t.AccessToken == "" || t.RefreshToken == "" || (refresh && response.AccessToken == "") {
-		return t, Identity{}, fmt.Errorf("OAuth 响应缺少必要令牌")
+		return t, Identity{}, msg.OAuthTokens.Err()
 	}
 	i, err := identityFromToken(t.IDToken)
 	if err != nil {
@@ -173,7 +174,7 @@ func (o OAuth) exchange(ctx context.Context, body []byte, contentType string, ol
 		return t, i, err
 	}
 	if accessIdentity.UserID != i.UserID || accessIdentity.AccountID != i.AccountID {
-		return t, i, fmt.Errorf("访问令牌与身份令牌不匹配")
+		return t, i, msg.TokenMismatch.Err()
 	}
 	exp, err := access.GetExpirationTime()
 	if err != nil {
@@ -184,7 +185,7 @@ func (o OAuth) exchange(ctx context.Context, body []byte, contentType string, ol
 	} else if exp != nil {
 		t.ExpiresAt = exp.Time
 	} else {
-		return t, i, fmt.Errorf("OAuth 响应缺少令牌到期时间")
+		return t, i, msg.OAuthExpiry.Err()
 	}
 	t.AccountID = i.AccountID
 	t.LastRefresh = time.Now().UTC()
