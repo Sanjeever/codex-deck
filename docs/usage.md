@@ -58,6 +58,12 @@ Typing searches titles, project paths and session IDs. Press Enter or choose **S
 
 **Changes** groups recorded changes by file across loaded pages. Filter by turn, expand a patch or jump back to its conversation. The patch comes from the session log. Deck never opens the referenced file.
 
+Select **File history by turn** in **Changes** to compare files across turns. Select a cell to view its patches or a column heading to open the corresponding turn. The matrix includes loaded changes, with up to 24 turn columns at a time.
+
+Open **Turn map** beside **Turn** to navigate the entire turn index. Bar height represents activity count. Hover for a preview, failure counts, changes and compaction markers. Select a bar to open the turn or its first loaded search match. When available, the line shows input tokens from the last recorded response with input data in each turn. This is not a context window percentage.
+
+**Waterfall** plots recorded events on a shared time axis. A bar uses a recorded completion time and duration. A point marks a timestamp. Select a row to read its content or open it in **Activity**. Filter by turn or use the slider, play, pause and speed controls. Replay steps through loaded events at a fixed pace, skipping idle time. Use **Load more events** to extend the range.
+
 **Activity** shows the timeline. Choose **Errors** to isolate failures. Consecutive tool calls in one turn collapse into groups with a visible failure count. Expand a group to see names and statuses, then a call to see arguments and linked output. Expanding all tools leaves reasoning summaries, compaction records and unknown events collapsed. Unrecognized tool results have unknown status.
 
 Use the magnifying glass to find text in the whole session. The arrows can jump to unloaded events or a matching section of long output. A `+` after the count indicates more matches. The **Turn** menu also reaches unloaded events. Use **Previous section** and **Next section** to page through long text. At narrow widths, use the back button to return to the list.
@@ -82,7 +88,19 @@ Deck reads plaintext rollout JSONL in `sessions`, based on [Codex rollout storag
 
 Missing directories, empty directories, no matches and failed reads have separate states. Retry without losing filters. Partial failures leave readable sessions available and list affected files and positions under **Read issues**. An unfinished last line prompts a refresh and preserves prior content. Malformed complete lines are reported as corrupt. Oversized records are flagged and excluded from display and search. See [reader limits](../internal/sessions/reader.go).
 
-Sessions are read-only. Deck never edits, deletes or replays events, interprets `history.jsonl` as a trace or launches Codex. Session and search caches remain in memory and outside WebDAV. Privacy mode masks known identities, but arbitrary source code and secrets may still appear. Formatted messages support Markdown and code copying. Links, HTML and external images are inactive. Highlights, long fragments and tool output use plain text.
+Sessions are read-only. Deck never edits or deletes records, executes recorded actions, interprets `history.jsonl` as a trace or launches Codex. Session and search caches remain in memory and outside WebDAV. Privacy mode masks known identities, but arbitrary source code and secrets may still appear. Formatted messages support Markdown and code copying. Links, HTML and external images are inactive. Highlights, long fragments and tool output use plain text.
+
+## Insights
+
+![Usage trends and related sessions](screenshots/insights.png)
+
+Open **Insights** to scan local session files. The default view shows user requests in main sessions over the last 30 days. Choose a project, model, session source or date range. Switch to **Response tokens** or **Tool calls**, or choose a year for the activity calendar. Use refresh to pick up new records.
+
+Select a day, weekday and hour, project, model or tool to explore related sessions. Selecting a tool switches to call counts. A request-count range narrows the session list. Search titles and projects in the list and select a result to open it in **Sessions**. The date beside each result is its latest matching day.
+
+Charts use local event times. A session spanning midnight can appear on both days. The token chart sums recorded per-response totals. Older files with cumulative totals alone have no token series. Missing records, incomplete files and unsupported formats can leave gaps. Counts describe local files across accounts and do not measure cost or remaining quota.
+
+Open **Agent tree** beside the project filter to search across recorded families, independently of the chart filters. Deck connects a child to a unique parent when the record supplies its ID. Select a node to open its session.
 
 ## Add, sync and switch accounts
 
@@ -94,7 +112,9 @@ Deck checks local CLI credentials at startup, on explicit refresh and when the a
 
 Browser sign-in updates an existing record directly. After login, import or restore, CLI credentials with equal or missing timestamps cannot overwrite the result. Deck writes refreshed tokens back to the CLI only when the credentials used matched and stayed unchanged during refresh. Otherwise the new tokens stay in Deck until you choose **Switch**.
 
-Search by alias, email or workspace. **Low quota** includes accounts with a fresh window at or below the threshold, excluding expired, unknown and sign-in-required accounts. **Sign in again** lists accounts needing attention. The current account comes first among matches. Sort by name, five-hour, weekly or combined quota. Combined sorting uses the lower available percentage. Unknown and stale values follow fresh results. Deck saves the sort order. Filters last for the current run. In privacy mode, accounts without aliases have stable labels, and name search and sorting use visible names. Switch away from the current account before deleting it. The table scrolls under a fixed header.
+Search by alias, email or workspace. **Low quota** includes accounts with a fresh window at or below the threshold, excluding expired, unknown and sign-in-required accounts. **Sign in again** lists accounts needing attention. The current account comes first in the standard list. Sort by name, five-hour, weekly or combined quota. Combined sorting uses the lower available percentage. Unknown and stale values follow fresh results. Deck saves the sort order. Filters last for the current run. In privacy mode, accounts without aliases have stable labels, and name search and sorting use visible names. Switch away from the current account before deleting it. The table scrolls under a fixed header.
+
+Choose **Reset timeline** next to the account filter. Switch between **5H** and **Weekly** to order accounts by their next scheduled reset. Drag the slider to highlight resets due by a specific time. Stale, unknown, pending and sign-in-required entries have no marker. Deck confirms resets with the server. Select the timeline icon again to return to the saved list order.
 
 ### Import and export auth.json
 

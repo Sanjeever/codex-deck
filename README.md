@@ -18,6 +18,8 @@ Codex Deck is a desktop app for switching ChatGPT accounts in Codex CLI, trackin
 - Check for releases and review the notes before installing an update.
 - Configure and test HTTP and HTTPS proxies for Deck and the CLI.
 - Filter local sessions by project, date, model or agent. Search full text, read by turn, inspect recorded changes and copy resume commands.
+- Compare upcoming quota resets on a timeline. Explore a session with a turn map, file history and a waterfall with event replay.
+- Explore local activity by date, project or model in **Insights**. Open related sessions and trace recorded subagent connections.
 
 ![Session list and a conversation grouped by turn](docs/screenshots/sessions.png)
 
@@ -25,7 +27,7 @@ Codex Deck is a desktop app for switching ChatGPT accounts in Codex CLI, trackin
 
 Download the archive for your platform from [GitHub Releases](https://github.com/Sanjeever/codex-deck/releases), extract it and run the app. macOS archives contain an app bundle. Windows and Linux archives contain an executable. See [Development and releases](docs/development.md) for platform requirements.
 
-Switch between **Accounts** and **Sessions** in the title bar. Add an account to check its quota. You can also browse local sessions without signing in. Closing the window keeps Deck running in the tray. Choose **Quit** there to exit. If the tray is unavailable, Deck shows the error and closing the window quits the app.
+Switch between **Accounts**, **Sessions** and **Insights** in the title bar. Add an account to check its quota. Sessions and [Insights](docs/usage.md#insights) use local records and work without signing in. Closing the window keeps Deck running in the tray. Choose **Quit** there to exit. If the tray is unavailable, Deck shows the error and closing the window quits the app.
 
 **Configuration files, backups and exported credentials contain plaintext secrets.** Keep them private. See the [user guide](docs/usage.md) for storage locations and account operations.
 
