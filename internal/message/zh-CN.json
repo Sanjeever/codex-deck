@@ -1,4 +1,5 @@
 {
+  "InvalidTheme": "无效的主题设置",
   "Account": "账号 ",
   "AccountChanged": "操作期间账号数据已改变，请重试",
   "AccountsChanged": "账号列表已变化，请重新导入",

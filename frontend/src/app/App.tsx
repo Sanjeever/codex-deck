@@ -37,6 +37,18 @@ export default function App() {
   } = useDeckController();
   const { i18n } = useTranslation();
   const locale = state?.locale;
+  const theme = state?.theme ?? 'auto';
+  useLayoutEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => {
+      const dark = theme === 'dark' || (theme === 'auto' && system.matches);
+      document.documentElement.classList.toggle('dark', dark);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    };
+    sync();
+    system.addEventListener('change', sync);
+    return () => system.removeEventListener('change', sync);
+  }, [theme]);
   useLayoutEffect(() => {
     if (locale && locale !== i18n.language) void i18n.changeLanguage(locale);
   }, [locale, i18n]);

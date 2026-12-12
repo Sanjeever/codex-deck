@@ -74,6 +74,7 @@ func TestConfigurationFailureDoesNotPartiallySaveOrChangeRoute(t *testing.T) {
 		{"backup", "backup", func(c *Configuration) { c.Settings.WebDAVURL = "not-a-url" }},
 		{"notification", "general", func(c *Configuration) { c.Preferences.LowQuotaThreshold = 100 }},
 		{"language", "general", func(c *Configuration) { c.Language = "fr" }},
+		{"theme", "general", func(c *Configuration) { c.Theme = "red" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invalid := config

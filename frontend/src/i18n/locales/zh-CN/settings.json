@@ -1,4 +1,8 @@
 {
+  "theme": "主题",
+  "auto": "跟随系统",
+  "light": "浅色",
+  "dark": "深色",
   "testingCLI": "正在测试 CLI 代理",
   "cliProxy": "Codex CLI 代理",
   "readCLI": "读取 CLI 代理",

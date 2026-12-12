@@ -1,4 +1,8 @@
 {
+  "theme": "Appearance",
+  "auto": "System",
+  "light": "Light",
+  "dark": "Dark",
   "testingCLI": "Testing CLI proxy…",
   "cliProxy": "Codex CLI proxy",
   "readCLI": "Read CLI proxy",

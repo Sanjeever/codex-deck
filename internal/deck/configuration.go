@@ -15,6 +15,7 @@ type ConfigurationPreferences struct {
 }
 
 type Configuration struct {
+	Theme       string                   `json:"theme"`
 	Language    string                   `json:"language"`
 	Network     network.Config           `json:"network"`
 	Settings    Settings                 `json:"settings"`
@@ -37,7 +38,17 @@ func validateLanguage(value string) error {
 	return msg.InvalidLanguage.Err()
 }
 
+func validateTheme(value string) error {
+	switch value {
+	case "", "auto", "light", "dark":
+		return nil
+	}
+	return msg.InvalidTheme.Err()
+}
 func ValidateConfiguration(config Configuration) (Configuration, error) {
+	if err := validateTheme(config.Theme); err != nil {
+		return config, &ConfigurationError{Section: "general", Err: err}
+	}
 	if err := validateLanguage(config.Language); err != nil {
 		return config, &ConfigurationError{Section: "general", Err: err}
 	}
@@ -79,6 +90,7 @@ func (s *Service) SaveConfiguration(config Configuration) (Configuration, error)
 	preferencesChanged := previous.Preferences.LowQuotaNotify != config.Preferences.LowQuotaNotify || previous.Preferences.LowQuotaThreshold != config.Preferences.LowQuotaThreshold || previous.Preferences.DisableUpdateCheck != config.Preferences.DisableUpdateCheck
 	if err := s.store.Update(func(d *Data) error {
 		d.Language = config.Language
+		d.Theme = config.Theme
 		d.Network = &config.Network
 		d.Settings = config.Settings
 		d.Preferences.LowQuotaNotify = config.Preferences.LowQuotaNotify

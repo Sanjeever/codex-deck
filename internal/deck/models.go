@@ -78,6 +78,7 @@ type ResetRequest struct {
 
 type Data struct {
 	Language       string          `json:"language,omitempty"`
+	Theme          string          `json:"theme,omitempty"`
 	Network        *network.Config `json:"network,omitempty"`
 	Window         *WindowState    `json:"window,omitempty"`
 	Preferences    Preferences     `json:"preferences"`
@@ -115,6 +116,7 @@ type SwitchResult struct {
 
 type State struct {
 	Language       string         `json:"language"`
+	Theme          string         `json:"theme"`
 	Network        network.Config `json:"network"`
 	DesktopError   string         `json:"desktop_error"`
 	Preferences    Preferences    `json:"preferences"`

@@ -31,7 +31,14 @@ interface SettingsDialogProps {
   initialTab?: SettingsTab;
   state: Pick<
     State,
-    'language' | 'network' | 'settings' | 'preferences' | 'backup' | 'build_info' | 'update'
+    | 'theme'
+    | 'language'
+    | 'network'
+    | 'settings'
+    | 'preferences'
+    | 'backup'
+    | 'build_info'
+    | 'update'
   >;
   busy: string;
   run: RunOperation;
@@ -155,6 +162,28 @@ export function SettingsDialog({
                   </p>
                 )}
                 <TabsContent value="general" className="space-y-6">
+                  <div className="flex items-center justify-between gap-4">
+                    <span>{t('settings:theme')}</span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        className="sort-trigger"
+                        disabled={!!busy}
+                        aria-label={t('settings:theme')}
+                      >
+                        {t(`settings:${draft.theme}`)} ▾
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {(['auto', 'light', 'dark'] as const).map((theme) => (
+                          <DropdownMenuItem
+                            key={theme}
+                            onSelect={() => setDraft({ ...draft, theme })}
+                          >
+                            {t(`settings:${theme}`)}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-sm">{t('settings:language')}</span>
                     <DropdownMenu>

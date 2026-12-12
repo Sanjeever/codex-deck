@@ -3,6 +3,7 @@ import type { Account, State } from '../bridge/api';
 export function createState(overrides: Partial<State> = {}): State {
   return {
     language: 'auto',
+    theme: 'auto',
     locale: 'zh-CN',
     network: { mode: 'environment', url: '', username: '', password: '' },
     build_info: { version: '1.0.0', commit: '', development: true },

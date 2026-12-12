@@ -12,13 +12,14 @@ export interface SettingsError {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function useSettingsDraft(
-  state: Pick<State, 'network' | 'settings' | 'preferences' | 'language'>,
+  state: Pick<State, 'network' | 'settings' | 'preferences' | 'language' | 'theme'>,
   run: RunOperation,
   initialTab: SettingsTab = 'general',
   busy = '',
 ) {
   const [draft, setDraft] = useState<Configuration>(() => ({
     language: state.language,
+    theme: state.theme,
     network: { ...state.network },
     settings: { ...state.settings },
     preferences: {
@@ -39,6 +40,7 @@ export function useSettingsDraft(
     general:
       autoStartDirty ||
       draft.language !== saved.language ||
+      draft.theme !== saved.theme ||
       draft.preferences.low_quota_notify !== saved.preferences.low_quota_notify ||
       draft.preferences.low_quota_threshold !== saved.preferences.low_quota_threshold,
     network: !same(draft.network, saved.network) || cliProxy.dirty,

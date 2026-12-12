@@ -1,4 +1,5 @@
 {
+  "InvalidTheme": "Invalid appearance setting",
   "Account": "Account ",
   "AccountChanged": "Account data changed during the operation. Try again.",
   "AccountsChanged": "Account list changed. Import again.",

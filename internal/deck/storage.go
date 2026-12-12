@@ -58,6 +58,9 @@ func parseData(b []byte) (Data, error) {
 	if err := validateLanguage(d.Language); err != nil {
 		return d, err
 	}
+	if err := validateTheme(d.Theme); err != nil {
+		return d, err
+	}
 	if d.Network != nil {
 		if _, err := network.Normalize(*d.Network); err != nil {
 			return d, err

@@ -47,6 +47,7 @@ export interface CLIProxyChange {
   expected: CLIProxyVariable[];
 }
 export interface Configuration {
+  theme: 'auto' | 'light' | 'dark';
   language: Language;
   network: NetworkConfig;
   settings: Settings;
@@ -101,6 +102,7 @@ export interface Account {
   pending_reset: ResetRequest | null;
 }
 export interface State {
+  theme: Configuration['theme'];
   language: Language;
   locale: Locale;
   network: NetworkConfig;

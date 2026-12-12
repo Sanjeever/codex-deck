@@ -127,6 +127,7 @@ func (a *App) RefreshAll() (AppState, error) {
 
 type AppState struct {
 	Language string `json:"language"`
+	Theme    string `json:"theme"`
 	// 显式声明展示字段，避免 Wails 跳过匿名嵌入中的嵌套类型。
 	Network        network.Config     `json:"network"`
 	DesktopError   string             `json:"desktop_error"`
@@ -147,6 +148,7 @@ type AppState struct {
 func (a *App) viewState(state deck.State) AppState {
 	result := AppState{
 		Language:       state.Language,
+		Theme:          state.Theme,
 		Locale:         msg.Language(),
 		Network:        state.Network,
 		DesktopError:   state.DesktopError,

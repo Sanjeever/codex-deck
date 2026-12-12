@@ -1,6 +1,7 @@
 package message
 
 const (
+	InvalidTheme            Key = "InvalidTheme"
 	Account                 Key = "Account"
 	AccountChanged          Key = "AccountChanged"
 	AccountsChanged         Key = "AccountsChanged"

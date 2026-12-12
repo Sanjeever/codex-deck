@@ -44,6 +44,7 @@ function setup(initial = createState()) {
       state = {
         ...state,
         language: normalized.language,
+        theme: normalized.theme,
         locale: normalized.language === 'en' ? 'en' : 'zh-CN',
         network: normalized.network,
         settings: normalized.settings,
@@ -77,6 +78,17 @@ function setup(initial = createState()) {
     state: () => state,
   };
 }
+
+it('主题保存后应用到当前窗口', async () => {
+  setup();
+  await act(async () => {});
+  await press('设置');
+  await press('主题');
+  fireEvent.click(screen.getByText('深色'));
+  expect(document.documentElement.dataset.theme).toBe('light');
+  await press('保存更改');
+  expect(document.documentElement.dataset.theme).toBe('dark');
+});
 
 it('界面语言在保存后切换，保留设置页和工作区', async () => {
   const { api } = setup();

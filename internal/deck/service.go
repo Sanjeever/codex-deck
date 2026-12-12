@@ -193,6 +193,10 @@ func (s *Service) state() State {
 	}
 	state := State{DesktopError: s.desktopError, Preferences: d.Preferences, Accounts: []AccountView{}, Settings: d.Settings, Backup: s.backup, CLIError: s.importError, NextRefreshAt: &nextRefresh, AutoRefreshing: s.autoRefreshing}
 	state.Language = d.Language
+	state.Theme = d.Theme
+	if state.Theme == "" {
+		state.Theme = "auto"
+	}
 	if state.Language == "" {
 		state.Language = "auto"
 	}
@@ -382,10 +386,11 @@ func (s *Service) Restore(id string) error {
 	}
 	current, cliErr := s.cli.ReadAccount()
 	if err := s.store.Update(func(d *Data) error {
-		localNetwork, localLanguage := d.Network, d.Language
+		localNetwork, localLanguage, localTheme := d.Network, d.Language, d.Theme
 		*d = cloneData(*s.restore)
 		d.Network = localNetwork
 		d.Language = localLanguage
+		d.Theme = localTheme
 		return nil
 	}); err != nil {
 		return err
