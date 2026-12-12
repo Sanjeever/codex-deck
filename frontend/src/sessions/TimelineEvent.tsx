@@ -4,7 +4,7 @@ import { Button } from '@heroui/react';
 import { backend, type SessionEvent } from '../bridge/api';
 import { copyToClipboard } from '../bridge/clipboard';
 import { Highlight } from './SessionText';
-import { errorText } from './useSessionBrowser';
+import { errorText } from '../i18n';
 
 export function TimelineEvent({
   event,

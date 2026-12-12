@@ -1,5 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import enBackend from '../../../internal/message/en.json';
+import zhBackend from '../../../internal/message/zh-CN.json';
 import enAccounts from './locales/en/accounts.json';
 import enBackup from './locales/en/backup.json';
 import enCommon from './locales/en/common.json';
@@ -15,6 +17,7 @@ import zhUpdate from './locales/zh-CN/update.json';
 
 const resources = {
   en: {
+    backend: enBackend,
     accounts: enAccounts,
     backup: enBackup,
     common: enCommon,
@@ -23,6 +26,7 @@ const resources = {
     update: enUpdate,
   },
   'zh-CN': {
+    backend: zhBackend,
     accounts: zhAccounts,
     backup: zhBackup,
     common: zhCommon,
@@ -53,4 +57,19 @@ void i18n.use(initReactI18next).init({
 });
 export const t = i18n.t.bind(i18n);
 export const locale = () => i18n.language;
+export function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error &&
+    'code' in error &&
+    'params' in error &&
+    typeof error.code === 'string' &&
+    Object.hasOwn(enBackend, error.code)
+  ) {
+    const key = error.code as keyof typeof enBackend;
+    return t(`backend:${key}`, { replace: error.params as Record<string, string> });
+  }
+  return String(error);
+}
 export default i18n;

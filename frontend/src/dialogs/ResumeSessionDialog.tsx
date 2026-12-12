@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, errorText } from '../i18n';
 import { useState } from 'react';
 import { Button, Label, Radio, RadioGroup } from '@heroui/react';
 import { backend, type SessionSummary } from '../bridge/api';
@@ -52,7 +52,7 @@ export function ResumeSessionDialog({
       await navigator.clipboard.writeText(result.command);
       setCopied(true);
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      setError(errorText(error));
     }
   };
   return (

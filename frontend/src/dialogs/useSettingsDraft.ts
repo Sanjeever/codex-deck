@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, errorText } from '../i18n';
 import { useEffect, useState } from 'react';
 import { backend, type Configuration, type State } from '../bridge/api';
 import type { RunOperation } from '../app/useDeckController';
@@ -9,7 +9,6 @@ export interface SettingsError {
   section: string;
   text: string;
 }
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function useSettingsDraft(

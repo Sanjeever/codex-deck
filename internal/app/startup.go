@@ -1,13 +1,12 @@
 package app
 
 import (
-	"fmt"
 	"io/fs"
 	"os"
 	"strconv"
 
 	"codex-deck/internal/autostart"
-	"codex-deck/internal/message"
+	msg "codex-deck/internal/message"
 	"codex-deck/internal/update"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -21,7 +20,7 @@ type BuildInfo struct {
 }
 
 func Run(assets fs.FS, icons fs.ReadFileFS, build BuildInfo) error {
-	message.SetLanguage("auto")
+	msg.SetLanguage("auto")
 	if len(os.Args) > 1 && os.Args[1] == "--apply-update" {
 		return update.Apply(os.Args[2:])
 	}
@@ -32,7 +31,7 @@ func Run(assets fs.FS, icons fs.ReadFileFS, build BuildInfo) error {
 		switch os.Args[i] {
 		case "--update-cleanup":
 			if i+2 >= len(os.Args) {
-				return fmt.Errorf("更新清理参数无效")
+				return msg.CleanupArgs.Err()
 			}
 			stage := os.Args[i+1]
 			pid, err := strconv.Atoi(os.Args[i+2])
@@ -49,7 +48,7 @@ func Run(assets fs.FS, icons fs.ReadFileFS, build BuildInfo) error {
 			}()
 		case "--update-error":
 			if i+1 >= len(os.Args) {
-				return fmt.Errorf("更新错误参数无效")
+				return msg.UpdateErrorArgs.Err()
 			}
 			app.desktopMu.Lock()
 			app.updateFailure = os.Args[i+1]
@@ -61,6 +60,7 @@ func Run(assets fs.FS, icons fs.ReadFileFS, build BuildInfo) error {
 	return wails.Run(&options.App{
 		Title: "Codex Deck", Width: 1120, Height: 720, MinWidth: 860, MinHeight: 500,
 		StartHidden:        app.startHidden,
+		ErrorFormatter:     msg.FormatError,
 		AssetServer:        &assetserver.Options{Assets: assets},
 		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "codex-deck", OnSecondInstanceLaunch: app.activate},
 		OnStartup:          app.startup,

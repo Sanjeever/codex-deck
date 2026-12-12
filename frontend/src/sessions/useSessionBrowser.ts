@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorText } from '../i18n';
 import {
   backend,
   type SessionListPage,
@@ -10,8 +11,6 @@ import {
 let requestSequence = Date.now() * 1000;
 export const nextSessionRequest = () => ++requestSequence;
 
-export const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 export type DisplayPage = SessionReadPage & { textStarts?: Record<string, number> };
 
 export function useSessionBrowser(active: boolean) {

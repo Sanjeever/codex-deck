@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend } from '../bridge/api';
+import { errorText } from '../i18n';
 
 export function useAutoRefresh(enabled: boolean, paused: boolean) {
   const [error, setError] = useState('');
@@ -9,7 +10,7 @@ export function useAutoRefresh(enabled: boolean, paused: boolean) {
     const request = pending.current.then(() => backend().SetAutomaticPaused(value));
     pending.current = request.then(
       () => setError(''),
-      (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
+      (cause) => setError(errorText(cause)),
     );
     return request;
   }, []);
@@ -22,7 +23,7 @@ export function useAutoRefresh(enabled: boolean, paused: boolean) {
     const wake = () => {
       void backend()
         .WakeAutomatic()
-        .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+        .catch((cause) => setError(errorText(cause)));
     };
     window.addEventListener('online', wake);
     return () => window.removeEventListener('online', wake);

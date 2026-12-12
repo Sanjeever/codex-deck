@@ -6,7 +6,8 @@ import { groupBy, localDate, localTime, projectLabel, ReadIssues } from './Sessi
 import { TimelineEvents } from './TimelineEvents';
 import { copyToClipboard } from '../bridge/clipboard';
 import { readConversation } from './conversation';
-import { errorText, nextSessionRequest, type SessionBrowserController } from './useSessionBrowser';
+import { nextSessionRequest, type SessionBrowserController } from './useSessionBrowser';
+import { errorText } from '../i18n';
 
 export function SessionDetail({
   browser: b,

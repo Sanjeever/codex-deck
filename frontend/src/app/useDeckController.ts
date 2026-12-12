@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, errorText } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend, type Account, type Preferences, type State } from '../bridge/api';
 import { pendingConsumption } from '../accounts/accounts';
@@ -13,10 +13,6 @@ export type RunOperation = <T>(
   done?: (result: T) => void,
   failed?: (message: string) => void,
 ) => Promise<void>;
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export function useDeckController() {
   const [state, setState] = useState<State | null>(null);
@@ -51,7 +47,7 @@ export function useDeckController() {
         try {
           setState(await backend().GetState());
         } catch (stateError) {
-          if (errorText(stateError) !== text) text += `；${errorText(stateError)}`;
+          if (errorText(stateError) !== text) text += `\n${errorText(stateError)}`;
         }
         setLoadError(text);
         if (failed) failed(text);
