@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { backend, type CLIProxyState } from '../bridge/api';
 import type { RunOperation } from '../app/useDeckController';
@@ -26,14 +27,14 @@ export function useCLIProxyDraft(active: boolean, busy: string, run: RunOperatio
     setError('');
   };
   const read = useCallback(
-    () => void run('正在读取 CLI 代理', () => backend().GetCLIProxy(), accept, setError),
+    () => void run(t('settings:readingCLI'), () => backend().GetCLIProxy(), accept, setError),
     [run],
   );
   useEffect(() => {
     if (active && !busy && state === null && !error) read();
   }, [active, busy, state, error, read]);
   const save = async () => {
-    if (!state) throw new Error('请先读取 CLI 代理配置');
+    if (!state) throw new Error(t('settings:readFirst'));
     const value = await backend().SaveCLIProxy({
       url: draft.url,
       remove: draft.remove,

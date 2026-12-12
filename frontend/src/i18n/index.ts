@@ -1,0 +1,56 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import enAccounts from './locales/en/accounts.json';
+import enBackup from './locales/en/backup.json';
+import enCommon from './locales/en/common.json';
+import enSessions from './locales/en/sessions.json';
+import enSettings from './locales/en/settings.json';
+import enUpdate from './locales/en/update.json';
+import zhAccounts from './locales/zh-CN/accounts.json';
+import zhBackup from './locales/zh-CN/backup.json';
+import zhCommon from './locales/zh-CN/common.json';
+import zhSessions from './locales/zh-CN/sessions.json';
+import zhSettings from './locales/zh-CN/settings.json';
+import zhUpdate from './locales/zh-CN/update.json';
+
+const resources = {
+  en: {
+    accounts: enAccounts,
+    backup: enBackup,
+    common: enCommon,
+    sessions: enSessions,
+    settings: enSettings,
+    update: enUpdate,
+  },
+  'zh-CN': {
+    accounts: zhAccounts,
+    backup: zhBackup,
+    common: zhCommon,
+    sessions: zhSessions,
+    settings: zhSettings,
+    update: zhUpdate,
+  },
+};
+export type Locale = keyof typeof resources;
+export type Language = 'auto' | Locale;
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    defaultNS: 'common';
+    resources: typeof resources.en;
+  }
+}
+i18n.on('languageChanged', (language) => {
+  document.documentElement.lang = language;
+});
+void i18n.use(initReactI18next).init({
+  resources,
+  lng: navigator.language.startsWith('zh') ? 'zh-CN' : 'en',
+  fallbackLng: 'en',
+  defaultNS: 'common',
+  initAsync: false,
+  interpolation: { escapeValue: false },
+  react: { useSuspense: false },
+});
+export const t = i18n.t.bind(i18n);
+export const locale = () => i18n.language;
+export default i18n;

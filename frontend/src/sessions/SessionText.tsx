@@ -1,3 +1,4 @@
+import { t, locale } from '../i18n';
 import { useState, type ReactNode } from 'react';
 import type { SessionIssue } from '../bridge/api';
 
@@ -31,7 +32,9 @@ export function ReadIssues({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>读取提示 · {issues.length} 项</summary>
+      <summary>
+        {t('sessions:issues')} {issues.length} {t('sessions:items')}
+      </summary>
       {open &&
         issues.map((issue, index) => (
           <p key={index}>
@@ -43,14 +46,14 @@ export function ReadIssues({
 }
 
 export function localDate(value?: string) {
-  if (!value) return '日期未知';
+  if (!value) return t('sessions:unknownDate');
   const date = new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 export function localTime(value?: string) {
   return value
-    ? new Date(value).toLocaleTimeString('zh-CN', {
+    ? new Date(value).toLocaleTimeString(locale(), {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
@@ -70,7 +73,7 @@ export function groupBy<T, K>(values: T[], key: (value: T) => K) {
 }
 
 export function projectLabel(path: string, projects: string[]) {
-  if (!path) return '项目未知';
+  if (!path) return t('sessions:unknownProject');
   const parts = path.split(/[\\/]/).filter(Boolean);
   const name = parts.at(-1) ?? path;
   const repeated = projects.some(

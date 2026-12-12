@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button, Dropdown, Input, Spinner, TextField } from '@heroui/react';
 import { backend, type SessionMatchPage, type SessionSummary } from '../bridge/api';
@@ -144,7 +145,10 @@ export function SessionDetail({
         () => request === copyRequest.current,
       );
       if (text !== null)
-        await copyToClipboard(latestSafeText.current(text), turn === null ? '对话' : '本轮对话');
+        await copyToClipboard(
+          latestSafeText.current(text),
+          turn === null ? t('sessions:conversation') : t('sessions:turnConversation'),
+        );
     } catch (error) {
       if (request === copyRequest.current) setCopyError(errorText(error));
     } finally {
@@ -152,9 +156,13 @@ export function SessionDetail({
     }
   };
   return (
-    <section className="session-detail" aria-label="会话详情" aria-busy={b.detailLoading}>
+    <section
+      className="session-detail"
+      aria-label={t('sessions:details')}
+      aria-busy={b.detailLoading}
+    >
       {!session ? (
-        <div className="session-detail-empty">选择会话查看对话</div>
+        <div className="session-detail-empty">{t('sessions:selectSession')}</div>
       ) : (
         <>
           <header className="session-detail-heading">
@@ -167,20 +175,20 @@ export function SessionDetail({
                 requestAnimationFrame(() => b.searchRef.current?.focus());
               }}
             >
-              ← 会话列表
+              {t('sessions:back')}
             </Button>
             <div className="session-detail-title">
               <h2 ref={heading} tabIndex={-1}>
-                {safeText(session.title || '未记录用户请求')}
+                {safeText(session.title || t('sessions:missingRequest'))}
               </h2>
               <Button
                 size="sm"
                 variant="ghost"
-                aria-label="会话信息"
+                aria-label={t('sessions:infoTitle')}
                 aria-expanded={showInfo}
                 onPress={() => setShowInfo((value) => !value)}
               >
-                信息
+                {t('sessions:info')}
               </Button>
             </div>
             <div className="session-detail-meta">
@@ -193,27 +201,27 @@ export function SessionDetail({
             </div>
             {showInfo && (
               <dl className="session-info">
-                <dt>项目</dt>
-                <dd>{safeText(session.project || '项目未知')}</dd>
+                <dt>{t('sessions:project')}</dt>
+                <dd>{safeText(session.project || t('sessions:unknownProject'))}</dd>
                 {session.models.length > 0 && (
                   <>
-                    <dt>模型</dt>
+                    <dt>{t('sessions:models')}</dt>
                     <dd>{safeText(session.models.join(' / '))}</dd>
                   </>
                 )}
-                <dt>记录</dt>
+                <dt>{t('sessions:records')}</dt>
                 <dd>
-                  {session.turn_count} 轮对话 · {session.tool_count} 次工具调用
+                  {t('sessions:turns', { turns: session.turn_count, tools: session.tool_count })}
                 </dd>
               </dl>
             )}
           </header>
           <div className="session-detail-toolbar">
-            <div className="session-event-filters" aria-label="事件筛选">
+            <div className="session-event-filters" aria-label={t('sessions:filter')}>
               {[
-                { id: 'chat', label: '对话' },
-                { id: 'all', label: '全部记录' },
-                { id: 'error', label: '异常' },
+                { id: 'chat', label: t('sessions:conversation') },
+                { id: 'all', label: t('sessions:all') },
+                { id: 'error', label: t('sessions:errors') },
               ].map((item) => (
                 <Button
                   key={item.id}
@@ -235,27 +243,32 @@ export function SessionDetail({
                   isDisabled={!session.resume_command || !session.project || !keyboardEnabled}
                   onPress={() => onResume(session)}
                 >
-                  换号继续
+                  {t('sessions:resume')}
                 </Button>
               )}
               <Dropdown>
-                <Dropdown.Trigger aria-label="会话操作" className="row-menu" isDisabled={copying}>
+                <Dropdown.Trigger
+                  aria-label={t('sessions:actions')}
+                  className="row-menu"
+                  isDisabled={copying}
+                >
                   ···
                 </Dropdown.Trigger>
                 <Dropdown.Popover>
                   <Dropdown.Menu
-                    aria-label="会话操作"
+                    aria-label={t('sessions:actions')}
                     onAction={(key) => {
                       if (key === 'copy') void copy();
-                      else void copyToClipboard(session.resume_command!, '恢复命令');
+                      else
+                        void copyToClipboard(session.resume_command!, t('sessions:resumeCommand'));
                     }}
                   >
                     <Dropdown.Item id="copy" isDisabled={!page || b.detailLoading}>
-                      复制对话
+                      {t('sessions:copyConversation')}
                     </Dropdown.Item>
                     <Dropdown.Item id="resume" isDisabled={!session.resume_command}>
-                      <span title={session.resume_command || '会话未记录有效 Codex ID'}>
-                        复制恢复命令
+                      <span title={session.resume_command || t('sessions:invalidID')}>
+                        {t('sessions:copyResume')}
                       </span>
                     </Dropdown.Item>
                   </Dropdown.Menu>
@@ -268,30 +281,30 @@ export function SessionDetail({
                   className="session-expand"
                   onPress={() => setExpanded((value) => !value)}
                 >
-                  {expanded ? '折叠工具' : '展开工具'}
+                  {expanded ? t('sessions:collapseTools') : t('sessions:expandTools')}
                 </Button>
               )}
               <Dropdown>
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label="跳到对话轮次"
+                  aria-label={t('sessions:jump')}
                   isDisabled={!page?.turns.length}
                 >
-                  轮次
+                  {t('sessions:turn')}
                 </Button>
                 <Dropdown.Popover>
                   <Dropdown.Menu
-                    aria-label="对话轮次"
+                    aria-label={t('sessions:turnList')}
                     onAction={(key) => b.jump({ event_id: String(key), text_offset: 0 })}
                   >
                     {page?.turns.map((turn) => (
                       <Dropdown.Item
                         key={turn.event_id}
                         id={turn.event_id}
-                        textValue={`第 ${turn.number} 轮`}
+                        textValue={t('sessions:turnTitle', { value: turn.number })}
                       >
-                        第 {turn.number} 轮
+                        {t('sessions:turnTitle', { value: turn.number })}
                       </Dropdown.Item>
                     ))}
                   </Dropdown.Menu>
@@ -307,16 +320,20 @@ export function SessionDetail({
                   if (showFind) setFindQuery('');
                 }}
               >
-                查找
+                {t('sessions:find')}
               </Button>
             </div>
           </div>
           {showFind && (
             <div className="session-find-bar">
-              <TextField aria-label="查找当前会话" value={findQuery} onChange={setFindQuery}>
+              <TextField
+                aria-label={t('sessions:findInSession')}
+                value={findQuery}
+                onChange={setFindQuery}
+              >
                 <div className="session-find-input">
                   <Input
-                    placeholder="查找当前会话…"
+                    placeholder={t('sessions:findPlaceholder')}
                     autoComplete="off"
                     autoFocus
                     onKeyDown={(event) => {
@@ -346,7 +363,7 @@ export function SessionDetail({
                       isIconOnly
                       size="sm"
                       variant="ghost"
-                      aria-label="清除会话查找"
+                      aria-label={t('sessions:clearFind')}
                       onPress={() => setFindQuery('')}
                     >
                       ×
@@ -358,16 +375,16 @@ export function SessionDetail({
                 <div className="session-find-matches">
                   <span role="status">
                     {finding
-                      ? '查找中…'
+                      ? t('sessions:searching')
                       : matches?.matches.length
                         ? `${matchIndex + 1} / ${matches.matches.length}${matches.next_cursor ? '+' : ''}`
-                        : '无匹配事件'}
+                        : t('sessions:noMatches')}
                   </span>
                   <Button
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    aria-label="上一个匹配事件"
+                    aria-label={t('sessions:previousMatch')}
                     isDisabled={finding || !matches?.matches.length}
                     onPress={() => jumpMatch(-1)}
                   >
@@ -377,7 +394,7 @@ export function SessionDetail({
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    aria-label="下一个匹配事件"
+                    aria-label={t('sessions:nextMatch')}
                     isDisabled={finding || (!matches?.matches.length && !matches?.next_cursor)}
                     onPress={() => jumpMatch(1)}
                   >
@@ -391,7 +408,7 @@ export function SessionDetail({
             {copying && (
               <p role="status" className="session-loading">
                 <Spinner size="sm" />
-                正在读取对话…
+                {t('sessions:readingConversation')}
               </p>
             )}
             {copyError && (
@@ -403,7 +420,7 @@ export function SessionDetail({
               <div role="alert" className="session-error">
                 {safeText(findError)}
                 <Button size="sm" variant="ghost" onPress={() => void find()}>
-                  重试查找
+                  {t('sessions:retryFind')}
                 </Button>
               </div>
             )}
@@ -411,24 +428,24 @@ export function SessionDetail({
               <div role="alert" className="session-error">
                 {safeText(b.detailError)}
                 <Button size="sm" variant="secondary" onPress={() => void b.loadDetail()}>
-                  重试详情
+                  {t('sessions:retryDetails')}
                 </Button>
               </div>
             )}
             {b.detailLoading && (
               <p role="status" className="session-loading">
                 <Spinner size="sm" />
-                正在读取记录…
+                {t('sessions:loadingRecords')}
               </p>
             )}
             {!b.detailLoading && page && !page.events.length && (
               <div className="session-no-results">
                 <h3>
                   {b.filter === 'error'
-                    ? '没有记录到异常'
+                    ? t('sessions:noErrors')
                     : b.filter === 'chat'
-                      ? '没有可展示的对话'
-                      : '没有可展示的记录'}
+                      ? t('sessions:noConversation')
+                      : t('sessions:noRecords')}
                 </h3>
               </div>
             )}
@@ -436,10 +453,14 @@ export function SessionDetail({
               <section
                 className="session-turn"
                 key={number}
-                aria-label={number ? `第 ${number} 轮对话` : '轮次前记录'}
+                aria-label={
+                  number ? t('sessions:numberedTurn', { number }) : t('sessions:beforeTurns')
+                }
               >
                 <div className="session-turn-heading">
-                  <span>{number ? `第 ${number} 轮` : '轮次前记录'}</span>
+                  <span>
+                    {number ? t('sessions:turnNumber', { number }) : t('sessions:beforeTurns')}
+                  </span>
                   <time>{localTime(events[0]?.time)}</time>
                   {number > 0 && (
                     <Button
@@ -448,7 +469,7 @@ export function SessionDetail({
                       isDisabled={copying || b.detailLoading}
                       onPress={() => void copy(number)}
                     >
-                      复制本轮
+                      {t('sessions:copyTurn')}
                     </Button>
                   )}
                 </div>
@@ -470,7 +491,7 @@ export function SessionDetail({
                 isDisabled={b.detailLoading}
                 onPress={() => void b.loadDetail('', true)}
               >
-                加载后续记录
+                {t('sessions:loadMore')}
               </Button>
             )}
             <ReadIssues issues={page?.issues ?? matches?.issues ?? []} safeText={safeText} />

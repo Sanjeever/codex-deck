@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
 import { backend, type SessionEvent } from '../bridge/api';
@@ -64,7 +65,7 @@ export function TimelineEvent({
         parts.push(page.text);
         offset = page.next_offset;
       } while (offset > 0);
-      await copyToClipboard(latestSafeText.current(parts.join('')), '完整内容');
+      await copyToClipboard(latestSafeText.current(parts.join('')), t('sessions:fullText'));
     } catch (error) {
       if (mounted.current) setCopyError(errorText(error));
     } finally {
@@ -108,10 +109,13 @@ export function TimelineEvent({
           variant="ghost"
           isDisabled={loading || copying}
           onPress={() =>
-            void copyToClipboard(safeText(fragment.text), partial ? '当前片段' : '内容')
+            void copyToClipboard(
+              safeText(fragment.text),
+              partial ? t('sessions:excerpt') : t('sessions:content'),
+            )
           }
         >
-          {partial ? '复制当前片段' : '复制内容'}
+          {partial ? t('sessions:copyExcerpt') : t('sessions:copyContent')}
         </Button>
         {partial && (
           <Button
@@ -120,12 +124,14 @@ export function TimelineEvent({
             isDisabled={loading || copying}
             onPress={() => void copyFull()}
           >
-            {copying ? '正在读取完整内容…' : '复制完整内容'}
+            {copying ? t('sessions:loadingContent') : t('sessions:copyFull')}
           </Button>
         )}
       </div>
       {fragment.start > 0 && (
-        <p className="session-fragment-note">从第 {fragment.start + 1} 个字符显示</p>
+        <p className="session-fragment-note">
+          {t('sessions:startingAt', { position: fragment.start + 1 })}
+        </p>
       )}
       <pre className="session-message-text">
         <Highlight text={safeText(fragment.text)} query={safeText(query)} />
@@ -138,7 +144,7 @@ export function TimelineEvent({
             isDisabled={loading || fragment.start === 0}
             onPress={() => setOffset(Math.max(0, fragment.start - 8192))}
           >
-            上一段内容
+            {t('sessions:previous')}
           </Button>
           <Button
             size="sm"
@@ -146,7 +152,7 @@ export function TimelineEvent({
             isDisabled={loading || !fragment.next}
             onPress={() => setOffset(fragment.next)}
           >
-            下一段内容
+            {t('sessions:next')}
           </Button>
         </div>
       )}
@@ -154,7 +160,7 @@ export function TimelineEvent({
         <div role="alert">
           {safeText(error)}
           <Button variant="ghost" size="sm" onPress={() => setAttempt((value) => value + 1)}>
-            重试展开
+            {t('sessions:retryExpand')}
           </Button>
         </div>
       )}
@@ -170,7 +176,11 @@ export function TimelineEvent({
     query.trim() &&
     safeText(fragment.text).toLowerCase().includes(safeText(query.trim()).toLowerCase());
   const status =
-    event.status === 'success' ? '成功' : event.status === 'error' ? '失败' : '状态未知';
+    event.status === 'success'
+      ? t('sessions:success')
+      : event.status === 'error'
+        ? t('sessions:failure')
+        : t('sessions:unknownStatus');
   return (
     <article
       id={`event-${event.id}`}
@@ -191,7 +201,11 @@ export function TimelineEvent({
               ›
             </span>
             <span>
-              {safeText(event.kind === 'unknown' ? '未支持的记录' : event.name || '工具调用')}
+              {safeText(
+                event.kind === 'unknown'
+                  ? t('sessions:unsupported')
+                  : event.name || t('sessions:tool'),
+              )}
             </span>
             {event.kind === 'tool' && (
               <span className={`session-tool-status ${event.status === 'error' ? 'error' : ''}`}>
@@ -209,7 +223,7 @@ export function TimelineEvent({
       ) : (
         <>
           <div className="session-message-heading">
-            <strong>{event.kind === 'user' ? '你' : 'Codex'}</strong>
+            <strong>{event.kind === 'user' ? t('sessions:user') : 'Codex'}</strong>
           </div>
           {text}
         </>

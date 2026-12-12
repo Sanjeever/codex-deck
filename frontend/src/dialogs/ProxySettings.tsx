@@ -1,14 +1,9 @@
+import { t } from '../i18n';
 import { useState } from 'react';
 import { Button, Label, Radio, RadioGroup } from '@heroui/react';
 import { backend, type NetworkConfig } from '../bridge/api';
 import type { RunOperation } from '../app/useDeckController';
 import { Field } from './DialogFrame';
-
-const modes: Record<NetworkConfig['mode'], string> = {
-  environment: '跟随环境变量',
-  direct: '不使用代理',
-  custom: '自定义代理',
-};
 
 export function ProxySettings({
   draft,
@@ -25,6 +20,11 @@ export function ProxySettings({
   run: RunOperation;
   unsaved: boolean;
 }) {
+  const modes: Record<NetworkConfig['mode'], string> = {
+    environment: t('settings:environment'),
+    direct: t('settings:direct'),
+    custom: t('settings:custom'),
+  };
   const [tested, setTested] = useState<{ config: string; error: string } | null>(null);
   const [authOpen, setAuthOpen] = useState(!!draft.username || !!draft.password);
   const configKey = JSON.stringify(draft);
@@ -34,16 +34,16 @@ export function ProxySettings({
   };
   const test = () =>
     void run(
-      '正在测试代理连接',
+      t('settings:testingProxy'),
       () => backend().TestNetwork(draft),
       () => setTested({ config: configKey, error: '' }),
       (error) => setTested({ config: configKey, error }),
     );
   return (
-    <section aria-label="Codex Deck 代理" className="space-y-5">
-      <h3 className="text-sm font-medium">Codex Deck 代理</h3>
+    <section aria-label={t('settings:deckProxy')} className="space-y-5">
+      <h3 className="text-sm font-medium">{t('settings:deckProxy')}</h3>
       <RadioGroup
-        aria-label="代理模式"
+        aria-label={t('settings:proxyMode')}
         orientation="horizontal"
         value={draft.mode}
         isDisabled={!!busy}
@@ -65,7 +65,7 @@ export function ProxySettings({
         <>
           <div className="space-y-2">
             <Field
-              label="代理地址"
+              label={t('settings:proxyAddress')}
               type="url"
               placeholder="http://127.0.0.1:7897"
               value={draft.url}
@@ -74,17 +74,19 @@ export function ProxySettings({
             />
           </div>
           <details open={authOpen} onToggle={(event) => setAuthOpen(event.currentTarget.open)}>
-            <summary className="cursor-pointer text-sm text-foreground">代理认证（可选）</summary>
+            <summary className="cursor-pointer text-sm text-foreground">
+              {t('settings:proxyAuth')}
+            </summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field
-                label="代理用户名"
+                label={t('settings:proxyUsername')}
                 type={privacy ? 'password' : 'text'}
                 value={draft.username}
                 onChange={(username) => change({ ...draft, username })}
                 disabled={!!busy}
               />
               <Field
-                label="代理密码"
+                label={t('settings:proxyPassword')}
                 type="password"
                 value={draft.password}
                 onChange={(password) => change({ ...draft, password })}
@@ -96,14 +98,15 @@ export function ProxySettings({
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" variant="secondary" isDisabled={!!busy} onPress={test}>
-          测试连接
+          {t('settings:testConnection')}
         </Button>
         {tested?.config === configKey && (
           <p
             role={tested.error ? 'alert' : 'status'}
             className={`text-xs ${tested.error ? 'text-danger' : 'text-muted'}`}
           >
-            {tested.error || `连接成功${unsaved ? ' · 尚未保存' : ''}`}
+            {tested.error ||
+              t('settings:connected', { value: unsaved ? t('settings:unsavedSuffix') : '' })}
           </p>
         )}
       </div>

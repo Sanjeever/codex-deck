@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Button } from '@heroui/react';
 import { copyToClipboard } from '../bridge/clipboard';
 
@@ -6,7 +7,7 @@ export function ErrorDetails({
   message,
   busy,
   onAction,
-  actionLabel = '重试',
+  actionLabel = t('common:retry'),
 }: {
   label: string;
   message: string;
@@ -28,9 +29,9 @@ export function ErrorDetails({
           <Button
             size="sm"
             variant="ghost"
-            onPress={() => void copyToClipboard(message, '错误信息')}
+            onPress={() => void copyToClipboard(message, t('common:errorInfo'))}
           >
-            复制错误
+            {t('common:copyError')}
           </Button>
         </div>
       </div>

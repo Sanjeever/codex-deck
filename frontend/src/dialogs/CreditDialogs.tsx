@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Button } from '@heroui/react';
 import { backend, type Account } from '../bridge/api';
 import {
@@ -28,7 +29,7 @@ export function CreditDialogs({
   if (dialog.kind === 'consume')
     return (
       <DialogFrame
-        title="使用重置卡"
+        title={t('accounts:useCredit')}
         busy={busy}
         onClose={onClose}
         actions={
@@ -37,18 +38,22 @@ export function CreditDialogs({
             onPress={() => {
               setDialog({ ...dialog, request: { ...dialog.request, started: true } });
               void run(
-                '正在使用重置卡',
+                t('accounts:redeeming'),
                 () => backend().Consume(dialog.account.id, dialog.request.id),
                 (result) => {
                   const messages: Record<string, string> = {
-                    reset: `重置成功 · ${result.windows_reset} 个窗口`,
-                    already_redeemed: '该请求已兑换',
-                    nothing_to_reset: '没有可重置窗口',
-                    no_credit: '没有可用重置卡',
+                    reset: t('accounts:resetSuccess', { value: result.windows_reset }),
+                    already_redeemed: t('accounts:alreadyRedeemed'),
+                    nothing_to_reset: t('accounts:noWindows'),
+                    no_credit: t('accounts:noCredits'),
                   };
                   if (result.refresh_error) {
                     setDialog({ kind: 'credits', account: dialog.account });
-                    notify('error', messages[result.code], `刷新失败：${result.refresh_error}`);
+                    notify(
+                      'error',
+                      messages[result.code],
+                      t('accounts:refreshFailed', { value: result.refresh_error }),
+                    );
                   } else {
                     setDialog(null);
                     notify('success', messages[result.code]);
@@ -57,15 +62,15 @@ export function CreditDialogs({
               );
             }}
           >
-            {dialog.request.started ? '重试原请求' : '确认使用'}
+            {dialog.request.started ? t('accounts:retryRequest') : t('accounts:confirmUse')}
           </Button>
         }
       >
         <div className="space-y-2">
-          <p>为 {accountName(dialog.account, privacy)} 消费一张重置卡？</p>
+          <p>{t('accounts:forAccount', { name: accountName(dialog.account, privacy) })}</p>
           <p className="text-xs text-muted break-all">
-            {dialog.account.alias && `${privacy ? '••••@••••' : dialog.account.email} · `}工作区{' '}
-            {workspaceName(dialog.account.account_id, privacy)}
+            {dialog.account.alias && `${privacy ? '••••@••••' : dialog.account.email} · `}
+            {t('accounts:workspace')} {workspaceName(dialog.account.account_id, privacy)}
           </p>
         </div>
       </DialogFrame>
@@ -76,24 +81,26 @@ export function CreditDialogs({
   const pending = pendingConsumption(account);
   return (
     <DialogFrame
-      title="重置卡"
+      title={t('accounts:credits')}
       busy={busy}
       onClose={onClose}
-      closeLabel="关闭"
+      closeLabel={t('common:close')}
       actions={
         <>
           <Button
             variant="secondary"
             isDisabled={!!busy}
-            onPress={() => void run('正在查询重置卡', () => backend().RefreshCredits(account.id))}
+            onPress={() =>
+              void run(t('accounts:loadingCredits'), () => backend().RefreshCredits(account.id))
+            }
           >
-            刷新
+            {t('common:refresh')}
           </Button>
           <Button
             isDisabled={!!busy || (count === 0 && !pending)}
             onPress={() => prepareCredit(account)}
           >
-            {pending ? '重试重置卡' : '使用重置卡'}
+            {pending ? t('accounts:retryCredit') : t('accounts:useCredit')}
           </Button>
         </>
       }
@@ -101,7 +108,9 @@ export function CreditDialogs({
       <div className="space-y-4">
         <p className="text-sm">
           {accountName(account, privacy)}{' '}
-          <span className="ml-2 text-muted">{count != null ? `${count} 张可用` : '数量未知'}</span>
+          <span className="ml-2 text-muted">
+            {count != null ? t('accounts:availableCount', { count }) : t('accounts:unknownCount')}
+          </span>
         </p>
         {account.credits_error && (
           <p role="alert" className="text-sm text-danger break-words">
@@ -117,13 +126,16 @@ export function CreditDialogs({
                   <p className="mt-1 text-xs text-muted">
                     {(
                       {
-                        available: '可用',
-                        redeemed: '已兑换',
-                        expired: '已过期',
-                        redeeming: '兑换中',
+                        available: t('accounts:available'),
+                        redeemed: t('accounts:redeemed'),
+                        expired: t('accounts:expired'),
+                        redeeming: t('accounts:redeemingStatus'),
                       } as Record<string, string>
                     )[credit.status] || credit.status}{' '}
-                    · {credit.expires_at ? `${dateTime(credit.expires_at)} 到期` : '未提供到期时间'}
+                    ·{' '}
+                    {credit.expires_at
+                      ? t('accounts:expires', { value: dateTime(credit.expires_at) })
+                      : t('accounts:noExpiry')}
                   </p>
                 </div>
                 {credit.status === 'available' && credit.reset_type === 'codex_rate_limits' && (
@@ -133,18 +145,19 @@ export function CreditDialogs({
                     isDisabled={!!busy}
                     onPress={() => prepareCredit(account, credit.id)}
                   >
-                    使用
+                    {t('accounts:use')}
                   </Button>
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          !busy && <p className="text-sm text-muted">暂无详情</p>
+          !busy && <p className="text-sm text-muted">{t('accounts:noDetails')}</p>
         )}
         {account.credits && (
           <p className="text-xs text-muted">
-            {account.credits_error ? '缓存' : '查询时间'} · {dateTime(account.credits.queried_at)}
+            {account.credits_error ? t('accounts:cache') : t('accounts:queriedAt')} ·{' '}
+            {dateTime(account.credits.queried_at)}
           </p>
         )}
       </div>

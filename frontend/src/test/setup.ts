@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, vi } from 'vitest';
+import i18n from '../i18n';
 
 beforeEach(() => {
+  void i18n.changeLanguage('zh-CN');
   // jsdom 不提供媒体查询，Toast 通过该浏览器接口判断布局和动画。
   vi.stubGlobal(
     'matchMedia',

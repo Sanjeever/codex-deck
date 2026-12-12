@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect } from 'react';
 import { Toast, toast } from '@heroui/react';
 import type { State } from '../bridge/api';
@@ -38,7 +39,12 @@ export function Notifications({ state }: { state: State | null }) {
     };
   }, []);
   return (
-    <Toast.Provider placement="bottom end" maxVisibleToasts={3} width={360} aria-label="操作消息">
+    <Toast.Provider
+      placement="bottom end"
+      maxVisibleToasts={3}
+      width={360}
+      aria-label={t('common:notifications')}
+    >
       {({ toast: item }) => (
         <Toast toast={item} variant={item.content.variant}>
           <Toast.Indicator variant={item.content.variant} />
@@ -48,7 +54,7 @@ export function Notifications({ state }: { state: State | null }) {
               <Toast.Description>{safeText(item.content.description as string)}</Toast.Description>
             )}
           </Toast.Content>
-          <Toast.CloseButton aria-label="关闭消息" />
+          <Toast.CloseButton aria-label={t('common:closeNotification')} />
         </Toast>
       )}
     </Toast.Provider>

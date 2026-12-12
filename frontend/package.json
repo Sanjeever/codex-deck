@@ -14,8 +14,10 @@
   "dependencies": {
     "@heroui/react": "^3.2.6",
     "@heroui/styles": "^3.2.6",
+    "i18next": "^27.2.11",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "react-i18next": "^18.0.3",
     "react-markdown": "^10.1.0"
   },
   "devDependencies": {

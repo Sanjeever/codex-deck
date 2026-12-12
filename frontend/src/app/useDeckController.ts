@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend, type Account, type Preferences, type State } from '../bridge/api';
 import { pendingConsumption } from '../accounts/accounts';
@@ -54,7 +55,7 @@ export function useDeckController() {
         }
         setLoadError(text);
         if (failed) failed(text);
-        else notify('error', '操作失败', text);
+        else notify('error', t('common:failed'), text);
       } finally {
         busyRef.current = false;
         setBusy('');
@@ -65,7 +66,7 @@ export function useDeckController() {
 
   const load = useCallback(
     () =>
-      run('正在加载', async () => {
+      run(t('common:loading'), async () => {
         const initial = await backend().GetState();
         setState(initial);
       }),
@@ -83,12 +84,12 @@ export function useDeckController() {
         'deck:tray-switch',
         (id) => {
           void run(
-            '正在读取账号',
+            t('accounts:reading'),
             () => backend().GetState(),
             (latest) => {
               const account = latest.accounts.find((account) => account.id === id);
               if (account) setDialog({ kind: 'switch', account });
-              else notify('error', '无法切换账号', '账号已移除，请重新选择');
+              else notify('error', t('accounts:cannotSwitch'), t('accounts:removed'));
             },
           );
         },
@@ -105,7 +106,7 @@ export function useDeckController() {
       try {
         await backend().CancelLogin(dialog.id);
       } catch (error) {
-        notify('error', '取消登录失败', errorText(error));
+        notify('error', t('accounts:cancelLoginFailed'), errorText(error));
         return;
       }
     }
@@ -113,7 +114,7 @@ export function useDeckController() {
       try {
         await backend().CancelRestore();
       } catch (error) {
-        notify('error', '取消恢复失败', errorText(error));
+        notify('error', t('backup:cancelFailed'), errorText(error));
         return;
       }
     }
@@ -121,7 +122,7 @@ export function useDeckController() {
       try {
         await backend().CancelAuthImport();
       } catch (error) {
-        notify('error', '取消导入失败', errorText(error));
+        notify('error', t('accounts:cancelImportFailed'), errorText(error));
         return;
       }
     }
@@ -131,21 +132,21 @@ export function useDeckController() {
   const login = async (target = '') => {
     if (busyRef.current) return;
     busyRef.current = true;
-    setBusy('正在打开浏览器');
+    setBusy(t('accounts:openingBrowser'));
     let loginID = '';
     try {
       await pause();
       const session = await backend().BeginLogin(target);
       loginID = session.id;
       setDialog({ kind: 'login', id: session.id });
-      setBusy('等待浏览器登录');
+      setBusy(t('accounts:waitingForLogin'));
       await backend().WaitLogin(session.id);
       setDialog(null);
       setState(await backend().RefreshAll());
     } catch (error) {
       setDialog(null);
       if (canceledLogin.current !== loginID || !loginID)
-        notify('error', '登录失败', errorText(error));
+        notify('error', t('accounts:loginFailed'), errorText(error));
     } finally {
       busyRef.current = false;
       setBusy('');
@@ -154,7 +155,7 @@ export function useDeckController() {
 
   const prepareCredit = (account: Account, creditID = '') =>
     void run(
-      '正在准备消费',
+      t('accounts:preparingCredit'),
       () =>
         backend().PrepareConsume(
           account.id,
@@ -164,7 +165,7 @@ export function useDeckController() {
     );
   const showCredits = (account: Account) => {
     setDialog({ kind: 'credits', account });
-    void run('正在查询重置卡', () => backend().RefreshCredits(account.id));
+    void run(t('accounts:loadingCredits'), () => backend().RefreshCredits(account.id));
   };
   const switchAccount = (account: Account) => {
     if (state?.cli_store !== 'file') {
@@ -172,15 +173,13 @@ export function useDeckController() {
       return;
     }
     void run(
-      '正在切换',
+      t('accounts:switching'),
       () => backend().Switch(account.id, false),
       (result) =>
         notify(
           'info',
-          '账号已切换',
-          result.cli_daemon_running
-            ? '请执行 codex app-server daemon restart 后生效'
-            : '重新启动 Codex CLI 后生效',
+          t('accounts:switched'),
+          result.cli_daemon_running ? t('accounts:restartDaemon') : t('accounts:restartCLI'),
         ),
     );
   };
@@ -197,7 +196,7 @@ export function useDeckController() {
         void login(account.id);
         break;
       case 'refresh':
-        void run('正在刷新', () => backend().RefreshAccount(account.id));
+        void run(t('common:refreshing'), () => backend().RefreshAccount(account.id));
         break;
       case 'credits':
         showCredits(account);
@@ -216,7 +215,7 @@ export function useDeckController() {
 
   const importAuth = () =>
     void run(
-      '正在导入账号',
+      t('accounts:importing'),
       () => backend().ImportAuth(),
       (preview) => {
         if (!preview) return;
@@ -227,9 +226,9 @@ export function useDeckController() {
   const openSettings = (tab: SettingsTab = 'general') => {
     if (state) setDialog({ kind: 'settings', tab });
   };
-  const refresh = () => void run('正在刷新', () => backend().RefreshAll(), setState);
+  const refresh = () => void run(t('common:refreshing'), () => backend().RefreshAll(), setState);
   const savePreferences = (preferences: Preferences) =>
-    void run('正在保存', () => backend().SavePreferences(preferences));
+    void run(t('common:saving'), () => backend().SavePreferences(preferences));
 
   return {
     state,

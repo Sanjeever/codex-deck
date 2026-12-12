@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { ReactNode } from 'react';
 import { Button, Input, Label, Modal, Spinner, TextField } from '@heroui/react';
 
@@ -16,7 +17,7 @@ export function DialogFrame({
   onClose,
   children,
   actions,
-  closeLabel = '取消',
+  closeLabel = t('common:cancel'),
 }: DialogFrameProps) {
   return (
     <Modal.Dialog>

@@ -114,7 +114,7 @@ type SwitchResult struct {
 }
 
 type State struct {
-	Language       string          `json:"language"`
+	Language       string         `json:"language"`
 	Network        network.Config `json:"network"`
 	DesktopError   string         `json:"desktop_error"`
 	Preferences    Preferences    `json:"preferences"`

@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { t } from '../i18n';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Dropdown, Spinner } from '@heroui/react';
 import { privateText } from '../accounts/accounts';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
@@ -29,6 +31,11 @@ export default function App() {
     refresh,
     savePreferences,
   } = useDeckController();
+  const { i18n } = useTranslation();
+  const locale = state?.locale;
+  useLayoutEffect(() => {
+    if (locale && locale !== i18n.language) void i18n.changeLanguage(locale);
+  }, [locale, i18n]);
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [workspace, setWorkspace] = useState('accounts');
@@ -48,14 +55,14 @@ export default function App() {
       <header className="deck-header">
         <div className="deck-heading">
           <h1 className="text-xl font-semibold tracking-tight">Codex Deck</h1>
-          <nav aria-label="工作区" className="deck-workspaces">
+          <nav aria-label={t('accounts:workspace')} className="deck-workspaces">
             <Button
               size="sm"
               variant={workspace === 'accounts' ? 'secondary' : 'ghost'}
               aria-pressed={workspace === 'accounts'}
               onPress={() => setWorkspace('accounts')}
             >
-              账号
+              {t('accounts:title')}
             </Button>
             <Button
               size="sm"
@@ -63,7 +70,7 @@ export default function App() {
               aria-pressed={workspace === 'sessions'}
               onPress={() => setWorkspace('sessions')}
             >
-              会话
+              {t('common:sessions')}
             </Button>
           </nav>
         </div>
@@ -75,7 +82,7 @@ export default function App() {
             isDisabled={!!busy || !state}
             onPress={() => state && savePreferences({ ...state.preferences, privacy: !privacy })}
           >
-            隐私
+            {t('common:privacy')}
           </Button>
           <Button
             variant="secondary"
@@ -83,30 +90,30 @@ export default function App() {
             aria-keyshortcuts="Control+r Meta+r"
             aria-label={
               workspace === 'sessions'
-                ? '刷新会话'
+                ? t('common:refreshSessions')
                 : state?.auto_refreshing
-                  ? '正在自动刷新'
-                  : '刷新'
+                  ? t('common:autoRefreshing')
+                  : t('common:refresh')
             }
             isDisabled={workspace === 'sessions' ? sessions.listLoading : !!busy || !state}
             onPress={workspace === 'sessions' ? sessions.refresh : refresh}
           >
             {workspace === 'accounts' && state?.auto_refreshing && <Spinner size="sm" />}
-            <span title="刷新（Ctrl / ⌘ + R）">刷新</span>
+            <span title={t('common:refreshShortcut')}>{t('common:refresh')}</span>
           </Button>
           <Button
             variant="secondary"
             size="sm"
-            aria-label="设置"
+            aria-label={t('common:settings')}
             aria-keyshortcuts="Control+, Meta+,"
             isDisabled={!!busy || !state}
             onPress={() => openSettings(state?.update.version ? 'about' : 'general')}
           >
-            <span title="设置（Ctrl / ⌘ + ,）">设置</span>
+            <span title={t('common:settingsShortcut')}>{t('common:settings')}</span>
             {state?.update.version && (
               <span
-                aria-label="有可用更新"
-                title="有可用更新"
+                aria-label={t('common:updateAvailable')}
+                title={t('common:updateAvailable')}
                 className="size-1.5 rounded-full bg-accent"
               />
             )}
@@ -120,27 +127,27 @@ export default function App() {
                   isDisabled={!!busy}
                   onPress={() => void login()}
                 >
-                  <span title="添加账号（Ctrl / ⌘ + N）">添加账号</span>
+                  <span title={t('common:addShortcut')}>{t('accounts:addAccount')}</span>
                 </Button>
               )}
               <Dropdown>
                 <Dropdown.Trigger
-                  aria-label="添加账号方式"
+                  aria-label={t('common:addMethods')}
                   isDisabled={!!busy || !state}
                   className="row-menu"
                 >
-                  {!state?.accounts.length && '导入 '}▾
+                  {!state?.accounts.length && t('common:import')}▾
                 </Dropdown.Trigger>
                 <Dropdown.Popover>
                   <Dropdown.Menu
-                    aria-label="添加账号方式"
+                    aria-label={t('common:addMethods')}
                     onAction={(key) => {
                       if (key === 'import') importAuth();
                       else void login();
                     }}
                   >
-                    <Dropdown.Item id="login">浏览器登录</Dropdown.Item>
-                    <Dropdown.Item id="import">从 auth.json 导入</Dropdown.Item>
+                    <Dropdown.Item id="login">{t('common:browserLogin')}</Dropdown.Item>
+                    <Dropdown.Item id="import">{t('common:importAuth')}</Dropdown.Item>
                   </Dropdown.Menu>
                 </Dropdown.Popover>
               </Dropdown>
@@ -155,7 +162,7 @@ export default function App() {
           <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-danger">
             {automaticError && (
               <ErrorDetails
-                label="自动刷新异常"
+                label={t('common:autoError')}
                 message={safeText(automaticError)}
                 busy={busy}
                 onAction={refresh}
@@ -163,14 +170,14 @@ export default function App() {
             )}
             {state.desktop_error && (
               <ErrorDetails
-                label="桌面功能异常"
+                label={t('common:desktopError')}
                 message={safeText(state.desktop_error)}
                 busy={busy}
               />
             )}
             {state.cli_error && (
               <ErrorDetails
-                label="CLI 同步失败"
+                label={t('common:cliError')}
                 message={safeText(state.cli_error)}
                 busy={busy}
                 onAction={refresh}
@@ -183,7 +190,7 @@ export default function App() {
                 isDisabled={!!busy}
                 onPress={() => openSettings('backup')}
               >
-                备份失败 · 查看
+                {t('common:backupError')}
               </Button>
             )}
           </div>
@@ -194,7 +201,7 @@ export default function App() {
             {safeText(loadError || automaticError)}
           </p>
           <Button variant="secondary" onPress={() => void load()}>
-            重试加载
+            {t('common:reload')}
           </Button>
         </div>
       )}

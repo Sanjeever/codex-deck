@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { lazy, Suspense, type MouseEvent } from 'react';
 import { Button } from '@heroui/react';
 import { backend } from '../bridge/api';
@@ -21,21 +22,27 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
   const downloading = update.phase === 'downloading';
   return (
     <DialogFrame
-      title="更新程序"
-      busy={downloading ? `正在下载 · ${progress}` : update.phase ? '更新进行中' : busy}
+      title={t('update:title')}
+      busy={
+        downloading
+          ? t('update:downloading', { progress })
+          : update.phase
+            ? t('update:inProgress')
+            : busy
+      }
       onClose={onClose}
-      closeLabel="关闭"
+      closeLabel={t('common:close')}
       actions={
         downloading ? (
           <Button variant="secondary" onPress={() => void backend().CancelUpdate()}>
-            取消下载
+            {t('update:cancelDownload')}
           </Button>
         ) : (
           <Button
             isDisabled={!!busy || !!update.phase || state.build_info.development}
-            onPress={() => void run('正在准备更新', () => backend().InstallUpdate())}
+            onPress={() => void run(t('update:preparing'), () => backend().InstallUpdate())}
           >
-            下载并安装
+            {t('update:install')}
           </Button>
         )
       }
@@ -43,13 +50,13 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
       <p className="text-sm">
         v{state.build_info.version} → v{update.version}
       </p>
-      <p className="text-xs text-muted">安装完成后自动重启。</p>
-      <section aria-label="更新日志" className="release-notes">
+      <p className="text-xs text-muted">{t('update:restart')}</p>
+      <section aria-label={t('update:releaseNotes')} className="release-notes">
         {update.notes.trim() ? (
           <Suspense
             fallback={
               <p role="status" className="text-muted">
-                正在加载更新日志…
+                {t('update:loadingNotes')}
               </p>
             }
           >
@@ -73,7 +80,7 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
             </Markdown>
           </Suspense>
         ) : (
-          <p className="text-muted">此版本未提供更新日志</p>
+          <p className="text-muted">{t('update:noNotes')}</p>
         )}
       </section>
       {update.error && (
@@ -89,7 +96,7 @@ export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
           className="text-sm underline"
           onClick={openExternalLink}
         >
-          查看发布说明与手动下载
+          {t('update:download')}
         </a>
       )}
     </DialogFrame>

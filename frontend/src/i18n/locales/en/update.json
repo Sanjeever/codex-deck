@@ -1,0 +1,13 @@
+{
+  "title": "Update app",
+  "downloading": "Downloading · {{progress}}",
+  "inProgress": "Update in progress",
+  "cancelDownload": "Cancel download",
+  "preparing": "Preparing update…",
+  "install": "Download and install",
+  "restart": "The app will restart after installation.",
+  "releaseNotes": "Release notes",
+  "loadingNotes": "Loading release notes…",
+  "noNotes": "No release notes for this version",
+  "download": "View release notes and download manually"
+}

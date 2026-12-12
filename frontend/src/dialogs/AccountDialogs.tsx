@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useState } from 'react';
 import { Button, Spinner } from '@heroui/react';
 import { backend, type Account } from '../bridge/api';
@@ -16,10 +17,10 @@ export function AccountDialogs({
   switch (dialog.kind) {
     case 'login':
       return (
-        <DialogFrame title="浏览器登录" busy="" onClose={onClose}>
+        <DialogFrame title={t('common:browserLogin')} busy="" onClose={onClose}>
           <div className="flex items-center gap-3 py-5">
             <Spinner size="sm" />
-            <span>等待浏览器授权</span>
+            <span>{t('accounts:authorizing')}</span>
           </div>
         </DialogFrame>
       );
@@ -28,7 +29,7 @@ export function AccountDialogs({
     case 'import':
       return (
         <DialogFrame
-          title="更新账号凭据"
+          title={t('accounts:updateCredentials')}
           busy={busy}
           onClose={onClose}
           actions={
@@ -36,26 +37,29 @@ export function AccountDialogs({
               isDisabled={!!busy}
               onPress={() =>
                 void run(
-                  '正在导入账号',
+                  t('accounts:importing'),
                   () => backend().ConfirmAuthImport(dialog.preview.id),
                   () => setDialog(null),
                 )
               }
             >
-              确认更新
+              {t('accounts:confirmUpdate')}
             </Button>
           }
         >
-          <p>更新 {accountName(dialog.preview, state.preferences.privacy)} 的登录凭据？</p>
+          <p>
+            {t('accounts:update', { name: accountName(dialog.preview, state.preferences.privacy) })}
+          </p>
           <p className="text-xs text-muted break-all">
-            工作区 {workspaceName(dialog.preview.account_id, state.preferences.privacy)}
+            {t('accounts:workspace')}{' '}
+            {workspaceName(dialog.preview.account_id, state.preferences.privacy)}
           </p>
         </DialogFrame>
       );
     case 'export':
       return (
         <DialogFrame
-          title="导出 auth.json"
+          title={t('accounts:exportAuth')}
           busy={busy}
           onClose={onClose}
           actions={
@@ -63,7 +67,7 @@ export function AccountDialogs({
               isDisabled={!!busy}
               onPress={() =>
                 void run(
-                  '正在导出账号',
+                  t('accounts:exporting'),
                   () => backend().ExportAuth(dialog.account.id),
                   (exported) => {
                     if (exported) setDialog(null);
@@ -71,22 +75,25 @@ export function AccountDialogs({
                 )
               }
             >
-              选择保存位置
+              {t('accounts:saveLocation')}
             </Button>
           }
         >
-          <p>导出 {accountName(dialog.account, state.preferences.privacy)} 的登录凭据？</p>
-          <p className="text-xs text-muted break-all">
-            工作区 {workspaceName(dialog.account.account_id, state.preferences.privacy)}
+          <p>
+            {t('accounts:export', { name: accountName(dialog.account, state.preferences.privacy) })}
           </p>
-          <p className="text-sm">文件包含登录凭据，请勿公开分享。</p>
+          <p className="text-xs text-muted break-all">
+            {t('accounts:workspace')}{' '}
+            {workspaceName(dialog.account.account_id, state.preferences.privacy)}
+          </p>
+          <p className="text-sm">{t('accounts:credentialWarning')}</p>
         </DialogFrame>
       );
     case 'delete': {
       const account = state.accounts.find((a) => a.id === dialog.account.id) ?? dialog.account;
       return (
         <DialogFrame
-          title="删除账号"
+          title={t('accounts:deleteAccount')}
           busy={busy}
           onClose={onClose}
           actions={
@@ -95,20 +102,22 @@ export function AccountDialogs({
               isDisabled={!!busy || account.current}
               onPress={() =>
                 void run(
-                  '正在删除',
+                  t('accounts:deleting'),
                   () => backend().Delete(dialog.account.id),
                   () => setDialog(null),
                 )
               }
             >
-              删除
+              {t('accounts:delete')}
             </Button>
           }
         >
           <p>
             {account.current
-              ? '当前账号不能删除'
-              : `删除 ${accountName(dialog.account, state.preferences.privacy)}？`}
+              ? t('accounts:cannotDeleteCurrent')
+              : t('accounts:confirmDelete', {
+                  value: accountName(dialog.account, state.preferences.privacy),
+                })}
           </p>
         </DialogFrame>
       );
@@ -116,7 +125,7 @@ export function AccountDialogs({
     case 'switch':
       return (
         <DialogFrame
-          title="切换账号"
+          title={t('accounts:switchAccount')}
           busy={busy}
           onClose={onClose}
           actions={
@@ -124,28 +133,30 @@ export function AccountDialogs({
               isDisabled={!!busy}
               onPress={() =>
                 void run(
-                  '正在切换',
+                  t('accounts:switching'),
                   () => backend().Switch(dialog.account.id, true),
                   (result) => {
                     setDialog(null);
                     notify(
                       'info',
-                      '账号已切换',
+                      t('accounts:switched'),
                       result.cli_daemon_running
-                        ? '请执行 codex app-server daemon restart 后生效'
-                        : '重新启动 Codex CLI 后生效',
+                        ? t('accounts:restartDaemon')
+                        : t('accounts:restartCLI'),
                     );
                   },
                 )
               }
             >
-              确认切换
+              {t('accounts:confirmSwitch')}
             </Button>
           }
         >
           <p>
-            CLI 当前使用 {state.cli_store || '未知'} 存储。改为文件存储并切换至{' '}
-            {accountName(dialog.account, state.preferences.privacy)}？
+            {t('accounts:switchStorage', {
+              store: state.cli_store || t('common:unknown'),
+              name: accountName(dialog.account, state.preferences.privacy),
+            })}
           </p>
         </DialogFrame>
       );
@@ -162,7 +173,7 @@ function AliasDialog({
   const [alias, setAlias] = useState(account.alias);
   return (
     <DialogFrame
-      title="编辑别名"
+      title={t('accounts:editAlias')}
       busy={busy}
       onClose={onClose}
       actions={
@@ -170,17 +181,17 @@ function AliasDialog({
           isDisabled={!!busy}
           onPress={() =>
             void run(
-              '正在保存',
+              t('common:saving'),
               () => backend().Rename(account.id, alias),
               () => setDialog(null),
             )
           }
         >
-          保存
+          {t('common:save')}
         </Button>
       }
     >
-      <Field label="别名" value={alias} onChange={setAlias} disabled={!!busy} />
+      <Field label={t('accounts:alias')} value={alias} onChange={setAlias} disabled={!!busy} />
     </DialogFrame>
   );
 }

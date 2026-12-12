@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { backend, type Configuration, type State } from '../bridge/api';
 import type { RunOperation } from '../app/useDeckController';
@@ -12,12 +13,13 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function useSettingsDraft(
-  state: Pick<State, 'network' | 'settings' | 'preferences'>,
+  state: Pick<State, 'network' | 'settings' | 'preferences' | 'language'>,
   run: RunOperation,
   initialTab: SettingsTab = 'general',
   busy = '',
 ) {
   const [draft, setDraft] = useState<Configuration>(() => ({
+    language: state.language,
     network: { ...state.network },
     settings: { ...state.settings },
     preferences: {
@@ -37,6 +39,7 @@ export function useSettingsDraft(
   const dirty = {
     general:
       autoStartDirty ||
+      draft.language !== saved.language ||
       draft.preferences.low_quota_notify !== saved.preferences.low_quota_notify ||
       draft.preferences.low_quota_threshold !== saved.preferences.low_quota_threshold,
     network: !same(draft.network, saved.network) || cliProxy.dirty,
@@ -45,7 +48,7 @@ export function useSettingsDraft(
   };
   const readAutoStart = () =>
     void run(
-      '正在读取自启动设置',
+      t('settings:readingAutoStart'),
       () => backend().GetAutoStart(),
       (enabled) => {
         setAutoStart(enabled);
@@ -58,7 +61,7 @@ export function useSettingsDraft(
 
   const save = () =>
     void run(
-      '正在保存设置',
+      t('settings:saving'),
       async () => {
         setError(null);
         let localSaved = false;
@@ -75,7 +78,7 @@ export function useSettingsDraft(
             if (result.section) setTab(result.section as SettingsTab);
             throw new Error(result.error);
           }
-          if (!result.configuration) throw new Error('保存设置未返回配置');
+          if (!result.configuration) throw new Error(t('settings:missingResult'));
           setDraft(result.configuration);
           setSaved(result.configuration);
           localSaved = true;
@@ -85,7 +88,10 @@ export function useSettingsDraft(
             await cliProxy.save();
             localSaved = true;
           } catch (error) {
-            const text = `${localSaved ? 'Deck 设置已保存，' : ''}CLI 代理保存失败：${errorText(error)}`;
+            const text = t('settings:cliSaveFailed', {
+              value: localSaved ? t('settings:deckSaved') : '',
+              detail: errorText(error),
+            });
             setError({ section: 'network', text });
             setTab('network');
             throw new Error(text);
@@ -95,9 +101,12 @@ export function useSettingsDraft(
           try {
             const actual = await backend().SetAutoStart(autoStart);
             setSavedAutoStart(actual);
-            if (actual !== autoStart) throw new Error('系统未应用开机自启动设置');
+            if (actual !== autoStart) throw new Error(t('settings:startupNotApplied'));
           } catch (error) {
-            const text = `${localSaved ? '其他设置已保存，' : ''}开机自启动设置失败：${errorText(error)}`;
+            const text = t('settings:startupFailed', {
+              value: localSaved ? t('settings:othersSaved') : '',
+              detail: errorText(error),
+            });
             setError({ section: 'general', text });
             setTab('general');
             throw new Error(text);

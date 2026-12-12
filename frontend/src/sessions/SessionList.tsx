@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useRef, type KeyboardEvent } from 'react';
 import { Button, Input, Spinner, TextField } from '@heroui/react';
 import { groupBy, Highlight, projectLabel, localDate, localTime, ReadIssues } from './SessionText';
@@ -40,10 +41,10 @@ export function SessionList({
   const groups = groupBy(b.list?.sessions ?? [], (session) => localDate(session.updated_at));
   const query = safeText(b.listSearch);
   return (
-    <section className="session-browser" aria-label="会话列表">
+    <section className="session-browser" aria-label={t('sessions:list')}>
       <div className="session-browser-controls">
         <TextField
-          aria-label="搜索全部会话"
+          aria-label={t('sessions:search')}
           value={b.search}
           onChange={b.setSearch}
           className="session-search-field"
@@ -52,7 +53,7 @@ export function SessionList({
             <span aria-hidden="true">⌕</span>
             <Input
               ref={b.searchRef}
-              placeholder="搜索会话或内容…"
+              placeholder={t('sessions:searchPlaceholder')}
               autoComplete="off"
               aria-keyshortcuts="Control+f Meta+f Control+k Meta+k"
               onKeyDown={(event) => {
@@ -80,7 +81,7 @@ export function SessionList({
                 isIconOnly
                 size="sm"
                 variant="ghost"
-                aria-label="清除搜索"
+                aria-label={t('sessions:clearSearch')}
                 onPress={() => b.setSearch('')}
               >
                 ×
@@ -93,7 +94,7 @@ export function SessionList({
         <div className="session-filters">
           <label className="session-filter">
             <select
-              aria-label="按项目筛选"
+              aria-label={t('sessions:byProject')}
               value={b.project ? String((b.list?.projects ?? []).indexOf(b.project) + 1) : ''}
               onChange={(event) =>
                 b.setProject(
@@ -103,7 +104,7 @@ export function SessionList({
                 )
               }
             >
-              <option value="">全部项目</option>
+              <option value="">{t('sessions:allProjects')}</option>
               {b.project && !b.list?.projects.includes(b.project) && (
                 <option value="0">{safeText(b.project)}</option>
               )}
@@ -116,11 +117,11 @@ export function SessionList({
           </label>
           <label className="session-filter">
             <select
-              aria-label="按日期筛选"
+              aria-label={t('sessions:byDate')}
               value={b.date}
               onChange={(event) => b.setDate(event.target.value)}
             >
-              <option value="">全部日期</option>
+              <option value="">{t('sessions:allDates')}</option>
               {(b.list?.dates ?? []).map((date) => (
                 <option key={date}>{date}</option>
               ))}
@@ -133,24 +134,24 @@ export function SessionList({
           <div className="session-no-results">
             <p role="alert">{safeText(b.listError)}</p>
             <Button variant="secondary" size="sm" onPress={() => void b.loadList()}>
-              重试读取
+              {t('settings:retryRead')}
             </Button>
           </div>
         )}
         {b.listLoading && (
           <p role="status" className="session-loading">
             <Spinner size="sm" />
-            正在读取会话…
+            {t('sessions:loading')}
           </p>
         )}
         {!b.listLoading && !b.listError && b.list && !b.list.sessions.length && (
           <div className="session-no-results">
             <h2>
               {b.search || b.project || b.date
-                ? '没有匹配的会话'
+                ? t('sessions:noResults')
                 : b.list.missing
-                  ? '会话目录不存在'
-                  : '暂无可读会话'}
+                  ? t('sessions:missing')
+                  : t('sessions:empty')}
             </h2>
             {b.search || b.project || b.date ? (
               <Button
@@ -162,11 +163,11 @@ export function SessionList({
                   b.setDate('');
                 }}
               >
-                清除筛选
+                {t('accounts:clearFilters')}
               </Button>
             ) : (
               <Button variant="secondary" size="sm" onPress={b.refresh}>
-                刷新
+                {t('common:refresh')}
               </Button>
             )}
           </div>
@@ -191,7 +192,10 @@ export function SessionList({
                   <time>{localTime(session.updated_at)}</time>
                 </span>
                 <span className="session-item-title">
-                  <Highlight text={safeText(session.title || '未记录用户请求')} query={query} />
+                  <Highlight
+                    text={safeText(session.title || t('sessions:missingRequest'))}
+                    query={query}
+                  />
                 </span>
                 {b.listSearch && session.snippet && (
                   <span className="session-item-excerpt">
@@ -209,7 +213,7 @@ export function SessionList({
             isDisabled={b.listLoading}
             onPress={() => void b.loadList(true)}
           >
-            加载更多会话
+            {t('sessions:moreSessions')}
           </Button>
         )}
         <ReadIssues issues={b.list?.issues ?? []} safeText={safeText} />
@@ -217,7 +221,7 @@ export function SessionList({
       <footer className="session-list-footer">
         {b.list?.source && (
           <details className="session-source-info">
-            <summary>来源</summary>
+            <summary>{t('sessions:source')}</summary>
             <code>{safeText(b.list.source)}</code>
           </details>
         )}

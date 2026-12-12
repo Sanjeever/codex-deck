@@ -42,6 +42,8 @@ function setup(initial = createState()) {
       };
       state = {
         ...state,
+        language: normalized.language,
+        locale: normalized.language === 'en' ? 'en' : 'zh-CN',
         network: normalized.network,
         settings: normalized.settings,
         preferences: { ...state.preferences, ...normalized.preferences },
@@ -74,6 +76,23 @@ function setup(initial = createState()) {
     state: () => state,
   };
 }
+
+it('界面语言在保存后切换，保留设置页和工作区', async () => {
+  const { api } = setup();
+  await act(async () => {});
+  await press('设置');
+  await press('语言');
+  await act(async () => {
+    fireEvent.click(screen.getByText('English'));
+  });
+  expect(api.SaveConfiguration).not.toHaveBeenCalled();
+  await press('保存更改');
+  expect(api.SaveConfiguration).toHaveBeenCalledWith(expect.objectContaining({ language: 'en' }));
+  expect(document.documentElement.lang).toBe('en');
+  expect(screen.getByRole('tab', { name: 'General' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Language' }).textContent).toContain('English');
+  expect(screen.getByText('Sessions')).toBeTruthy();
+});
 
 it('统一保存所有标签页，测试不保存，后台推送保留草稿，关闭重开保留代理', async () => {
   const { api, push, state } = setup(

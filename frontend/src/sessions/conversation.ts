@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { backend } from '../bridge/api';
 
 // Read independently of the displayed filter, event pages and text fragments.
@@ -19,18 +20,24 @@ export async function readConversation(
       event_id: cursor ? '' : eventID,
     });
     if (!current()) return null;
-    if (page.revision !== revision) throw new Error('会话已变化，请刷新后复制');
+    if (page.revision !== revision) throw new Error(t('sessions:changed'));
     if (!parts.length) {
-      if (turn === null) parts.push(`# ${page.session.title || '会话对话'}`);
+      if (turn === null) parts.push(`# ${page.session.title || t('sessions:conversationTitle')}`);
       for (const issue of page.issues)
         parts.push(
-          `> 读取提示：${issue.file}${issue.line ? `:${issue.line}` : ''} · ${issue.message}`,
+          t('sessions:issueLine', {
+            value: issue.file,
+            detail: issue.line ? `:${issue.line}` : '',
+            extra: issue.message,
+          }),
         );
     }
     for (const event of page.events) {
       if (turn !== null && event.turn !== turn) return parts.join('\n\n');
       if (event.turn !== lastTurn) {
-        parts.push(`## ${event.turn ? `第 ${event.turn} 轮` : '轮次前记录'}`);
+        parts.push(
+          `## ${event.turn ? t('sessions:turnTitle', { value: event.turn }) : t('sessions:beforeTurns')}`,
+        );
         lastTurn = event.turn;
       }
       let text = event.text;
@@ -46,7 +53,7 @@ export async function readConversation(
         text += fragment.text;
         offset = fragment.next_offset;
       }
-      parts.push(`### ${event.kind === 'user' ? '你' : 'Codex'}\n\n${text}`);
+      parts.push(`### ${event.kind === 'user' ? t('sessions:user') : 'Codex'}\n\n${text}`);
     }
     cursor = page.next_cursor;
   } while (cursor);

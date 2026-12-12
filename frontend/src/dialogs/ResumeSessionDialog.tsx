@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useState } from 'react';
 import { Button, Label, Radio, RadioGroup } from '@heroui/react';
 import { backend, type SessionSummary } from '../bridge/api';
@@ -30,7 +31,7 @@ export function ResumeSessionDialog({
     if (!account || account.current || account.auth_error) return;
     setError('');
     void run(
-      '正在切换账号',
+      t('sessions:switching'),
       async () => {
         const plan = await backend().PrepareSessionResume(session.id);
         const switched = await backend().Switch(account.id, state.cli_store !== 'file');
@@ -56,40 +57,42 @@ export function ResumeSessionDialog({
   };
   return (
     <DialogFrame
-      title={result ? '账号已切换' : '换号继续'}
+      title={result ? t('accounts:switched') : t('sessions:resume')}
       busy={busy}
       onClose={onClose}
-      closeLabel={result ? '关闭' : '取消'}
+      closeLabel={result ? t('common:close') : t('common:cancel')}
       actions={
         result ? (
           <Button onPress={() => void copy()} isDisabled={!!busy}>
-            {copied ? '再次复制' : '复制续接命令'}
+            {copied ? t('sessions:copyAgain') : t('sessions:copyContinuation')}
           </Button>
         ) : (
           <Button
             onPress={switchAccount}
             isDisabled={!!busy || !account || account.current || !!account.auth_error}
           >
-            {state.cli_store === 'file' ? '切换账号' : '改为文件存储并切换'}
+            {state.cli_store === 'file' ? t('accounts:switchAccount') : t('sessions:switchStorage')}
           </Button>
         )
       }
     >
-      <p className="break-words text-sm">{safeText(session.title || '未记录用户请求')}</p>
+      <p className="break-words text-sm">
+        {safeText(session.title || t('sessions:missingRequest'))}
+      </p>
       {result ? (
         <>
-          <p className="text-sm">在 {result.shell} 终端执行</p>
+          <p className="text-sm">{t('sessions:runIn', { shell: result.shell })}</p>
           <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-default p-3 text-xs">
             <code>{safeText(result.command)}</code>
           </pre>
           <p role="status" className="text-xs text-muted">
-            {copied ? '续接命令已复制' : ''}
+            {copied ? t('sessions:commandCopied') : ''}
           </p>
         </>
       ) : (
         <>
           <RadioGroup
-            aria-label="续接账号"
+            aria-label={t('sessions:resumeAccount')}
             value={accountID}
             onChange={setAccountID}
             isDisabled={!!busy}
@@ -109,13 +112,17 @@ export function ResumeSessionDialog({
                     <Label className="min-w-0 break-all">
                       <span>
                         {accountName(item, privacy)}
-                        {item.current ? '（当前）' : item.auth_error ? '（需重新登录）' : ''}
+                        {item.current
+                          ? t('sessions:current')
+                          : item.auth_error
+                            ? t('sessions:signIn')
+                            : ''}
                       </span>
                       <span className="block text-xs text-muted">
                         {workspaceName(item.account_id, privacy)} ·{' '}
                         {item.usage
-                          ? `${quota.map(([label, window]) => `${label} ${window ? `${Math.round(window.remaining_percent)}%` : '未知'}`).join(' · ')}${usageStale(item) ? '（已过期）' : ''}`
-                          : '额度未知'}
+                          ? `${quota.map(([label, window]) => `${label} ${window ? `${Math.round(window.remaining_percent)}%` : t('common:unknown')}`).join(' · ')}${usageStale(item) ? t('sessions:stale') : ''}`
+                          : t('sessions:quotaUnknown')}
                       </span>
                     </Label>
                   </Radio.Content>
@@ -124,11 +131,11 @@ export function ResumeSessionDialog({
             })}
           </RadioGroup>
           {!accounts.some((item) => !item.current && !item.auth_error) && (
-            <p className="text-sm text-muted">没有可切换的账号，请先添加账号或重新登录。</p>
+            <p className="text-sm text-muted">{t('sessions:noAccounts')}</p>
           )}
           {state.cli_store !== 'file' && (
             <p className="text-sm">
-              CLI 当前使用 {state.cli_store || '未知'} 存储，切换时将改为文件存储。
+              {t('sessions:storageSwitch', { store: state.cli_store || t('common:unknown') })}
             </p>
           )}
         </>

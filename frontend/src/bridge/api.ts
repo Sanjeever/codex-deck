@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import type { Language, Locale } from '../i18n';
 export interface Preferences {
   privacy: boolean;
   sort: string;
@@ -45,6 +47,7 @@ export interface CLIProxyChange {
   expected: CLIProxyVariable[];
 }
 export interface Configuration {
+  language: Language;
   network: NetworkConfig;
   settings: Settings;
   preferences: {
@@ -98,6 +101,8 @@ export interface Account {
   pending_reset: ResetRequest | null;
 }
 export interface State {
+  language: Language;
+  locale: Locale;
   network: NetworkConfig;
   build_info: BuildInfo;
   update: UpdateState;
@@ -223,7 +228,7 @@ declare global {
   }
 }
 export function backend(): Backend {
-  if (!window.go?.app?.App) throw new Error('请通过 Wails 启动程序');
+  if (!window.go?.app?.App) throw new Error(t('common:startWithWails'));
   return window.go.app.App;
 }
 

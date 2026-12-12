@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SessionEvent } from '../bridge/api';
 import type { DisplayPage } from './useSessionBrowser';
@@ -36,8 +37,16 @@ function ToolGroup({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>
-        <span aria-hidden="true">›</span>工具调用<span>{events.length} 次</span>
-        {failures > 0 && <span className="session-error">{failures} 次失败</span>}
+        <span aria-hidden="true">›</span>
+        {t('sessions:tool')}
+        <span>
+          {events.length} {t('sessions:times')}
+        </span>
+        {failures > 0 && (
+          <span className="session-error">
+            {failures} {t('sessions:failed')}
+          </span>
+        )}
       </summary>
       <div className="session-tool-group-content">{children}</div>
     </details>

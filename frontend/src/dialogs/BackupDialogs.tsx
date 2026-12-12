@@ -1,3 +1,4 @@
+import { t, locale } from '../i18n';
 import { useState } from 'react';
 import { Button } from '@heroui/react';
 import { backend } from '../bridge/api';
@@ -15,7 +16,7 @@ export function BackupDialogs(
   const safeText = (value: string) => privateText(value, privacy, state.accounts);
   return (
     <DialogFrame
-      title="恢复备份"
+      title={t('backup:restore')}
       busy={busy}
       onClose={onClose}
       actions={
@@ -25,41 +26,43 @@ export function BackupDialogs(
             isDisabled={!!busy}
             onPress={() =>
               void run(
-                '正在返回列表',
+                t('backup:returning'),
                 () => backend().CancelRestore(),
                 () => setDialog({ kind: 'backups', files: dialog.files }),
               )
             }
           >
-            返回列表
+            {t('backup:back')}
           </Button>
           <Button
             variant="danger"
             isDisabled={!!busy}
             onPress={() =>
               void run(
-                '正在恢复',
+                t('backup:restoring'),
                 () => backend().Restore(preview.id),
                 () => setDialog(null),
               )
             }
           >
-            确认替换
+            {t('backup:replace')}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <p>整体替换本地账号、认证和设置？</p>
+        <p>{t('backup:confirmReplace')}</p>
         <p className="text-sm break-all">
-          {safeText(preview.file.hostname) || '未知设备'} ·{' '}
+          {safeText(preview.file.hostname) || t('backup:unknownDevice')} ·{' '}
           {dateTime(preview.file.created_at || preview.file.modified_at)}
         </p>
         <p className="text-xs text-muted break-all">{safeText(preview.file.name)}</p>
-        <p className="text-sm text-muted">远端更新时间 · {dateTime(preview.modified_at)}</p>
+        <p className="text-sm text-muted">
+          {t('backup:modified')} {dateTime(preview.modified_at)}
+        </p>
         {preview.added.length > 0 && (
           <div>
-            <p className="text-sm">新增账号</p>
+            <p className="text-sm">{t('backup:added')}</p>
             {preview.added.map((a) => (
               <p key={a.account_id + a.email} className="text-xs text-muted break-all">
                 {accountName(a, privacy)} · {workspaceName(a.account_id, privacy)}
@@ -69,7 +72,7 @@ export function BackupDialogs(
         )}
         {preview.removed.length > 0 && (
           <div>
-            <p className="text-sm">移除账号</p>
+            <p className="text-sm">{t('backup:removed')}</p>
             {preview.removed.map((a) => (
               <p key={a.account_id + a.email} className="text-xs text-muted break-all">
                 {accountName(a, privacy)} · {workspaceName(a.account_id, privacy)}
@@ -77,17 +80,13 @@ export function BackupDialogs(
             ))}
           </div>
         )}
-        <p className="text-sm text-muted">
-          备份包含 {preview.accounts} 个账号。CLI 当前账号保持不变。
-        </p>
-        {preview.removes_current && (
-          <p className="text-sm text-muted">
-            CLI 当前账号将移出列表，刷新账号或重启应用后会重新导入。
-          </p>
-        )}
+        <p className="text-sm text-muted">{t('backup:contains', { count: preview.accounts })}</p>
+        {preview.removes_current && <p className="text-sm text-muted">{t('backup:reimport')}</p>}
         {preview.webdav_url !== state.settings.webdav_url && (
           <p className="text-sm text-muted break-all">
-            恢复后的 WebDAV 地址为 {safeText(preview.webdav_url) || '未配置'}。
+            {t('backup:restoredURL', {
+              url: safeText(preview.webdav_url) || t('backup:unconfigured'),
+            })}
           </p>
         )}
       </div>
@@ -108,7 +107,7 @@ function BackupListDialog({
   const safeText = (value: string) => privateText(value, state.preferences.privacy, state.accounts);
   return (
     <DialogFrame
-      title="选择备份"
+      title={t('backup:select')}
       busy={busy}
       onClose={onClose}
       actions={
@@ -118,7 +117,7 @@ function BackupListDialog({
           onPress={() => {
             setError('');
             void run(
-              '正在读取备份列表',
+              t('backup:listing'),
               () => backend().ListBackups(),
               (files) => {
                 setVisible(25);
@@ -128,7 +127,7 @@ function BackupListDialog({
             );
           }}
         >
-          刷新列表
+          {t('backup:refresh')}
         </Button>
       }
     >
@@ -138,16 +137,16 @@ function BackupListDialog({
         </p>
       )}
       {files.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">暂无远端备份</p>
+        <p className="py-6 text-center text-sm text-muted">{t('backup:empty')}</p>
       ) : (
         <div className="max-h-[55vh] overflow-y-auto">
           <div
             className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 px-3 pb-2 text-xs text-muted"
             aria-hidden="true"
           >
-            <span>时间</span>
-            <span>来源设备</span>
-            <span className="text-right">大小</span>
+            <span>{t('backup:time')}</span>
+            <span>{t('backup:device')}</span>
+            <span className="text-right">{t('backup:size')}</span>
           </div>
           <div className="divide-y divide-border">
             {files.slice(0, visible).map((file) => (
@@ -155,12 +154,16 @@ function BackupListDialog({
                 key={file.id}
                 variant="ghost"
                 isDisabled={!!busy}
-                aria-label={`选择 ${safeText(file.hostname) || '未知设备'} 的备份，${dateTime(file.created_at || file.modified_at)}，${safeText(file.name)}`}
+                aria-label={t('backup:chooseFile', {
+                  value: safeText(file.hostname) || t('backup:unknownDevice'),
+                  detail: dateTime(file.created_at || file.modified_at),
+                  extra: safeText(file.name),
+                })}
                 className="h-auto w-full justify-start rounded-none px-3 py-3 text-left"
                 onPress={() => {
                   setError('');
                   void run(
-                    '正在下载备份',
+                    t('backup:downloading'),
                     () => backend().PrepareRestore(file.id),
                     (preview) => setDialog({ kind: 'restore', preview, files }),
                     setError,
@@ -172,17 +175,20 @@ function BackupListDialog({
                     <span className="whitespace-normal tabular-nums">
                       {dateTime(file.created_at || file.modified_at)}
                     </span>
-                    <span className="truncate" title={safeText(file.hostname) || '未知设备'}>
-                      {safeText(file.hostname) || '未知设备'}
+                    <span
+                      className="truncate"
+                      title={safeText(file.hostname) || t('backup:unknownDevice')}
+                    >
+                      {safeText(file.hostname) || t('backup:unknownDevice')}
                     </span>
                     <span className="text-right text-xs text-muted tabular-nums">
                       {file.size < 1024
                         ? `${file.size} B`
-                        : `${(file.size / 1024).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} KiB`}
+                        : `${(file.size / 1024).toLocaleString(locale(), { maximumFractionDigits: 1 })} KiB`}
                     </span>
                   </span>
                   <span className="block truncate text-xs text-muted" title={safeText(file.name)}>
-                    {file.legacy ? '旧版备份 · ' : ''}
+                    {file.legacy ? t('backup:legacy') : ''}
                     {safeText(file.name)}
                   </span>
                 </span>
@@ -197,7 +203,7 @@ function BackupListDialog({
               isDisabled={!!busy}
               onPress={() => setVisible((value) => value + 25)}
             >
-              显示更多
+              {t('backup:more')}
             </Button>
           )}
         </div>

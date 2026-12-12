@@ -1,7 +1,8 @@
+import { t, locale } from '../i18n';
 import type { Account, PreviewAccount } from '../bridge/api';
 
 export function dateTime(value: string | null | undefined) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '未知';
+  return value ? new Date(value).toLocaleString(locale(), { hour12: false }) : t('common:unknown');
 }
 
 export function lowQuotaThreshold(value = 0) {
@@ -10,20 +11,20 @@ export function lowQuotaThreshold(value = 0) {
 
 export function updatedAgo(value: string, now = Date.now()) {
   const minutes = Math.floor((now - Date.parse(value)) / 60_000);
-  if (minutes < 1) return '刚刚更新';
-  if (minutes < 60) return `${minutes} 分钟前更新`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} 小时前更新`;
-  return `${Math.floor(minutes / 1440)} 天前更新`;
+  if (minutes < 1) return t('accounts:updatedNow');
+  if (minutes < 60) return t('accounts:updatedMinutes', { minutes });
+  if (minutes < 1440) return t('accounts:updatedHours', { value: Math.floor(minutes / 60) });
+  return t('accounts:updatedDays', { value: Math.floor(minutes / 1440) });
 }
 
 export function recoveryText(value: string | null, now = Date.now()) {
-  if (!value) return '恢复时间未知';
+  if (!value) return t('accounts:resetUnknown');
   const remaining = Date.parse(value) - now;
-  if (remaining <= 0) return '等待确认恢复';
+  if (remaining <= 0) return t('accounts:confirmingReset');
   const minutes = Math.ceil(remaining / 60_000);
-  if (minutes < 60) return `约 ${minutes} 分钟后恢复`;
-  if (minutes < 1440) return `约 ${Math.ceil(minutes / 60)} 小时后恢复`;
-  return `约 ${Math.ceil(minutes / 1440)} 天后恢复`;
+  if (minutes < 60) return t('accounts:resetMinutes', { minutes });
+  if (minutes < 1440) return t('accounts:resetHours', { value: Math.ceil(minutes / 60) });
+  return t('accounts:resetDays', { value: Math.ceil(minutes / 1440) });
 }
 
 export function creditCount(a: Account) {
@@ -55,7 +56,7 @@ export function privateText(
 
 export function accountName(a: PreviewAccount, privacy = false) {
   if (privacy && !a.alias && 'id' in a && typeof a.id === 'string')
-    return `账号 ${a.id.slice(0, 8)}`;
+    return t('accounts:privateName', { value: a.id.slice(0, 8) });
   return privateText(a.alias || a.email || a.account_id, privacy, [a]);
 }
 export function workspaceName(id: string, privacy: boolean) {
@@ -114,7 +115,7 @@ export function visibleAccounts(
     .sort((a, b) => {
       if (a.current !== b.current) return a.current ? -1 : 1;
       if (sort === 'name')
-        return accountName(a, privacy).localeCompare(accountName(b, privacy), 'zh-CN');
+        return accountName(a, privacy).localeCompare(accountName(b, privacy), locale());
       if (sort === 'quota' || sort === 'five_hour' || sort === 'weekly') {
         const left = quota(a),
           right = quota(b);
