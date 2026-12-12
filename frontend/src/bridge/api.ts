@@ -257,6 +257,7 @@ export interface SessionHour {
   model?: string;
   requests?: number;
   tokens?: number;
+  operations?: Record<string, number>;
   tools?: Record<string, number>;
 }
 export interface SessionStats {

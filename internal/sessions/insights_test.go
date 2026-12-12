@@ -3,6 +3,7 @@ package sessions
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,6 +28,9 @@ func TestInsightsCollectsResponsesAndKeepsIndexesSeparate(t *testing.T) {
 	h := stats.Hours[0]
 	if h.Tokens == nil || *h.Tokens != 15 || h.Model != "m" || h.Requests != 1 || len(h.Tools) != 1 || h.Tools["check"] != 1 {
 		t.Fatal(h)
+	}
+	if !maps.Equal(h.Operations, map[string]int{"CommandExecution": 1}) {
+		t.Fatal(h.Operations)
 	}
 	encoded, _ := json.Marshal(report)
 	if strings.Contains(string(encoded), "private arguments") || strings.Contains(string(encoded), "not for charts") {
@@ -53,6 +57,44 @@ func TestInsightsCollectsResponsesAndKeepsIndexesSeparate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestInsightsSeparatesNamedCallsFromCompletedOperations(t *testing.T) {
+	s, root := newFixtureService(t)
+	completed := func(kind, id, extension string) string {
+		return row("event_msg", map[string]any{"type": "item_completed", "item": map[string]string{
+			"type": kind, "id": id, "kind": extension,
+		}})
+	}
+	end := func(kind, id string) string {
+		return row("event_msg", map[string]string{"type": kind, "call_id": id})
+	}
+	call := response("function_call", map[string]any{"name": "exec", "call_id": "outer"})
+	data := meta("s", "/p") + call + call
+	data += completed("CommandExecution", "a", "") + end("exec_command_end", "a")
+	data += end("exec_command_end", "b") + completed("CommandExecution", "b", "")
+	data += completed("CommandExecution", "c", "")
+	data += completed("FileChange", "patch", "") + end("patch_apply_end", "patch")
+	data += response("custom_tool_call", map[string]any{"name": "apply_patch", "call_id": "patch"})
+	data += completed("Extension", "web", "web.search") + end("web_search_end", "web")
+	data += end("image_generation_end", "img") + completed("Extension", "img", "image_gen.generation")
+	data += end("mcp_tool_call_end", "mcp") + completed("McpToolCall", "mcp", "")
+	data += completed("ImageView", "view", "") + completed("AgentMessage", "reply", "")
+	fixture(t, filepath.Join(root, "tools.jsonl"), data)
+	report, err := s.Insights(1)
+	if err != nil || len(report.Sessions) != 1 || len(report.Sessions[0].Hours) != 1 {
+		t.Fatal(err, report)
+	}
+	h := report.Sessions[0].Hours[0]
+	if !maps.Equal(h.Tools, map[string]int{"exec": 1, "apply_patch": 1}) {
+		t.Fatal(h.Tools)
+	}
+	if !maps.Equal(h.Operations, map[string]int{
+		"CommandExecution": 3, "FileChange": 1, "WebSearch": 1, "ImageGeneration": 1, "McpToolCall": 1, "ImageView": 1,
+	}) {
+		t.Fatal(h.Operations)
+	}
+}
+
 func TestInsightsParentIsExplicitAndIssuesRemainVisible(t *testing.T) {
 	s, root := newFixtureService(t)
 	parent := "019512ab-a225-7ed1-bbac-69d587618934"

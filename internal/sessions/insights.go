@@ -21,11 +21,12 @@ type SessionStats struct {
 }
 
 type Hour struct {
-	Time     string         `json:"time"`
-	Model    string         `json:"model,omitempty"`
-	Requests int            `json:"requests,omitempty"`
-	Tokens   *int64         `json:"tokens,omitempty"`
-	Tools    map[string]int `json:"tools,omitempty"`
+	Time       string         `json:"time"`
+	Model      string         `json:"model,omitempty"`
+	Requests   int            `json:"requests,omitempty"`
+	Tokens     *int64         `json:"tokens,omitempty"`
+	Operations map[string]int `json:"operations,omitempty"`
+	Tools      map[string]int `json:"tools,omitempty"`
 }
 
 func (s *Service) Insights(requestID uint64) (Insights, error) {
@@ -47,7 +48,41 @@ type metricPayload struct {
 	Usage                   *struct {
 		Total *int64 `json:"total_tokens"`
 	} `json:"usage"`
-	Item *struct{ Type, ID, Kind, Tool string }
+	Item *struct{ Type, ID, Kind string }
+}
+
+// 同一次操作可能同时有旧版结束事件和 item_completed，统一类型后按 ID 去重。
+func (p *metricPayload) operation() (kind, id string) {
+	switch p.Type {
+	case "exec_command_end":
+		return "CommandExecution", p.CallID
+	case "patch_apply_end":
+		return "FileChange", p.CallID
+	case "mcp_tool_call_end":
+		return "McpToolCall", p.CallID
+	case "web_search_end":
+		return "WebSearch", p.CallID
+	case "image_generation_end":
+		return "ImageGeneration", p.CallID
+	case "item_completed":
+		if item := p.Item; item != nil {
+			switch item.Type {
+			case "CommandExecution", "FileChange", "ImageView", "WebSearch", "ImageGeneration", "McpToolCall", "DynamicToolCall", "CollabAgentToolCall":
+				return item.Type, item.ID
+			case "Extension":
+				switch item.Kind {
+				case "web.search":
+					return "WebSearch", item.ID
+				case "image_gen.generation":
+					return "ImageGeneration", item.ID
+				case "clock.sleep":
+					return "Sleep", item.ID
+				}
+				return "Extension", item.ID
+			}
+		}
+	}
+	return "", ""
 }
 
 type collector struct {
@@ -65,7 +100,7 @@ type requestStamp struct{ time, model string }
 func (c *collector) finish(session Summary) *SessionStats {
 	if !c.canonical && !session.Subagent {
 		for _, event := range c.fallback {
-			c.record(event.time, event.model, true, nil, "")
+			c.record(event.time, event.model, true, nil, "", "")
 		}
 	}
 	stats := c.stats
@@ -91,7 +126,7 @@ func (c *collector) duplicate(kind, id string) bool {
 	return false
 }
 func (c *collector) observe(typ, stamp string, p *metricPayload) {
-	var tool string
+	var tool, operation string
 	var total *int64
 	request := false
 	switch typ {
@@ -113,38 +148,27 @@ func (c *collector) observe(typ, stamp string, p *metricPayload) {
 				c.fallback = append(c.fallback, requestStamp{stamp, c.model})
 			}
 		case "function_call", "custom_tool_call", "local_shell_call":
-			if c.duplicate("call", p.CallID) {
-				return
-			}
 			tool = p.Name
-			if tool == "" {
+			if tool == "" && p.Type == "local_shell_call" {
 				tool = p.Type
+			}
+			if tool == "" || c.duplicate("call", p.CallID) {
+				return
 			}
 		}
 	case "event_msg":
 		request = p.Type == "user_message"
-		if (p.Type == "web_search_end" || p.Type == "image_generation_end") && !c.duplicate("call", p.CallID) {
-			tool = p.Type
-		}
-		if p.Type == "item_completed" && p.Item != nil {
-			item := p.Item
-			switch item.Type {
-			case "UserMessage":
-				request = !c.duplicate("request", item.ID)
-			case "CommandExecution", "FileChange", "ImageView", "WebSearch", "ImageGeneration", "McpToolCall", "DynamicToolCall", "CollabAgentToolCall", "Extension":
-				if c.duplicate("call", item.ID) {
-					return
-				}
-				tool = item.Type
-				if item.Tool != "" {
-					tool = item.Tool
-				} else if item.Kind != "" {
-					tool = item.Kind
-				}
+		if p.Type == "item_completed" && p.Item != nil && p.Item.Type == "UserMessage" {
+			request = !c.duplicate("request", p.Item.ID)
+		} else if !request {
+			var id string
+			operation, id = p.operation()
+			if operation == "" || c.duplicate("operation", id) {
+				return
 			}
 		}
 	}
-	if tool == "" && !request && total == nil {
+	if tool == "" && operation == "" && !request && total == nil {
 		return
 	}
 	if request {
@@ -155,9 +179,9 @@ func (c *collector) observe(typ, stamp string, p *metricPayload) {
 	if p.TurnID != "" {
 		model = c.models[p.TurnID]
 	}
-	c.record(stamp, model, request, total, tool)
+	c.record(stamp, model, request, total, tool, operation)
 }
-func (c *collector) record(stamp, model string, request bool, total *int64, tool string) {
+func (c *collector) record(stamp, model string, request bool, total *int64, tool, operation string) {
 	ts, err := time.Parse(time.RFC3339Nano, stamp)
 	if err != nil {
 		c.stats.Undated++
@@ -180,6 +204,12 @@ func (c *collector) record(stamp, model string, request bool, total *int64, tool
 			bucket.Tokens = new(int64)
 		}
 		*bucket.Tokens += *total
+	}
+	if operation != "" {
+		if bucket.Operations == nil {
+			bucket.Operations = map[string]int{}
+		}
+		bucket.Operations[operation]++
 	}
 	if tool != "" {
 		if bucket.Tools == nil {
