@@ -6,6 +6,7 @@ import type { SessionStats } from '../bridge/api';
 import { localDate } from '../sessions/SessionText';
 import { analyze, dates, defaults } from './metrics';
 import App from '../app/App';
+import { families } from './AgentTree';
 
 const day = localDate(new Date().toISOString());
 const sample: SessionStats = {
@@ -29,6 +30,27 @@ const sample: SessionStats = {
   ],
 };
 afterEach(cleanup);
+
+it('仅连接唯一明确的父会话，循环和重复 ID 不会重复遍历', () => {
+  const node = (id: string, parent?: string) => ({
+    ...sample,
+    session: { ...sample.session, id, codex_id: id },
+    parent,
+  });
+  const groups = families([
+    node('p'),
+    node('c', 'p'),
+    node('d', 'c'),
+    node('a', 'b'),
+    node('b', 'a'),
+    node('x'),
+    node('x'),
+    node('orphan', 'x'),
+  ]);
+  expect(groups[0].map((entry) => entry.depth)).toEqual([0, 1, 2]);
+  expect(groups[1][0].node.row.session.id).toBe('orphan');
+  expect(groups.flat()).toHaveLength(6);
+});
 
 it('按发生时间和模型统计，同一个工具筛选不累计其他工具', () => {
   expect(dates('2024', new Date())).toHaveLength(366);

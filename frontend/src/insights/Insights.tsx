@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw, ArrowUpRight } from 'lucide-react';
+import { RotateCcw, ArrowUpRight, Network, ChartColumn } from 'lucide-react';
+import { AgentTree } from './AgentTree';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { IconButton } from '../app/IconButton';
@@ -25,6 +26,7 @@ export function Insights({
   const [metric, setMetric] = useState<Metric>('requests');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(40);
+  const [tree, setTree] = useState(false);
   const data = c.report?.sessions;
   const options = useMemo(() => {
     const projects = new Set<string>(),
@@ -87,6 +89,17 @@ export function Insights({
     change({ tool });
   };
   const empty = metric === 'tokens' ? t('insights:unknownTokens') : t('insights:empty');
+  const switchView = (
+    <IconButton
+      label={t(tree ? 'insights:overview' : 'insights:agentTree')}
+      onClick={() => {
+        setQuery('');
+        setTree(!tree);
+      }}
+    >
+      {tree ? <ChartColumn /> : <Network />}
+    </IconButton>
+  );
   return (
     <section className="insights" aria-label={t('insights:title')} aria-busy={c.loading}>
       {c.error && (
@@ -113,9 +126,26 @@ export function Insights({
             <div className="empty-state">
               {t(c.report.missing ? 'sessions:missing' : 'sessions:empty')}
             </div>
+          ) : tree ? (
+            <>
+              <div className="insight-filters">
+                {switchView}
+                <h2 className="font-medium">{t('insights:agentTree')}</h2>
+                <Input
+                  ref={c.search}
+                  className="ml-auto max-w-72"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t('insights:search')}
+                  aria-label={t('insights:search')}
+                />
+              </div>
+              <AgentTree data={data} open={open} safeText={safeText} title={title} query={needle} />
+            </>
           ) : (
             <>
               <div className="insight-filters">
+                {switchView}
                 <select
                   aria-label={t('sessions:byProject')}
                   value={options.projects.indexOf(filters.project) + 1}
