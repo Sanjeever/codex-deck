@@ -13,7 +13,7 @@ import {ErrorDetails} from './ErrorDetails';
 export default function App() {
   const {
     state, dialog, setDialog, busy, loadError, automaticError,
-    run, load, close, login, importAuth, useCredit, menu, openSettings, refresh, savePreferences,
+    run, load, close, login, importAuth, prepareCredit, menu, openSettings, refresh, savePreferences,
   } = useDeckController();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -65,7 +65,7 @@ export default function App() {
     {(workspace === 'sessions' || sessions.list !== null) && <SessionBrowser browser={sessions} active={workspace === 'sessions'} safeText={safeText} keyboardEnabled={!busy && !dialog} onResume={state ? session => setDialog({kind: 'resume', session}) : undefined} />}
     {state && <DialogHost
       state={state} dialog={dialog} busy={busy} run={run}
-      onClose={close} setDialog={setDialog} useCredit={useCredit}
+      onClose={close} setDialog={setDialog} prepareCredit={prepareCredit}
     />}
   </main>;
 }

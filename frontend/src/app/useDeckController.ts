@@ -17,13 +17,13 @@ export function useDeckController() {
   const busyRef = useRef(false);
   const [loadError, setLoadError] = useState('');
   const canceledLogin = useRef('');
-  const automatic = useAutoRefresh(state !== null, !!busy || dialog !== null);
+  const {pause, error: automaticError} = useAutoRefresh(state !== null, !!busy || dialog !== null);
 
   const run: RunOperation = useCallback(async <T,>(label: string, action: () => Promise<T>, done?: (result: T) => void, failed?: (message: string) => void) => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(label); setLoadError('');
     try {
-      await automatic.pause();
+      await pause();
       const result = await action();
       setState(await backend().GetState());
       done?.(result);
@@ -35,7 +35,7 @@ export function useDeckController() {
       else notify('error', '操作失败', text);
     }
     finally {busyRef.current = false; setBusy('')}
-  }, [automatic.pause]);
+  }, [pause]);
 
   const load = useCallback(() => run('正在加载', async () => {
     const initial = await backend().GetState(); setState(initial);
@@ -75,7 +75,7 @@ export function useDeckController() {
     busyRef.current = true; setBusy('正在打开浏览器');
     let loginID = '';
     try {
-      await automatic.pause();
+      await pause();
       const session = await backend().BeginLogin(target); loginID = session.id;
       setDialog({kind: 'login', id: session.id}); setBusy('等待浏览器登录');
       await backend().WaitLogin(session.id);
@@ -86,7 +86,7 @@ export function useDeckController() {
     } finally {busyRef.current = false; setBusy('')}
   };
 
-  const useCredit = (account: Account, creditID = '') => void run('正在准备消费', () => backend().PrepareConsume(account.id, creditID || (pendingConsumption(account) ? account.pending_reset!.credit_id : '')), request => setDialog({kind: 'consume', account, request}));
+  const prepareCredit = (account: Account, creditID = '') => void run('正在准备消费', () => backend().PrepareConsume(account.id, creditID || (pendingConsumption(account) ? account.pending_reset!.credit_id : '')), request => setDialog({kind: 'consume', account, request}));
   const showCredits = (account: Account) => {setDialog({kind: 'credits', account}); void run('正在查询重置卡', () => backend().RefreshCredits(account.id))};
   const switchAccount = (account: Account) => {
     if (state?.cli_store !== 'file') {setDialog({kind: 'switch', account}); return}
@@ -101,7 +101,7 @@ export function useDeckController() {
       case 'refresh': void run('正在刷新', () => backend().RefreshAccount(account.id)); break;
       case 'credits': showCredits(account); break;
       case 'switch': switchAccount(account); break;
-      case 'consume': useCredit(account); break;
+      case 'consume': prepareCredit(account); break;
       case 'export': setDialog({kind: 'export', account}); break;
     }
   };
@@ -115,5 +115,5 @@ export function useDeckController() {
   const refresh = () => void run('正在刷新', () => backend().RefreshAll(), setState);
   const savePreferences = (preferences: Preferences) => void run('正在保存', () => backend().SavePreferences(preferences));
 
-  return {state, dialog, setDialog, busy: busy || state?.tray_busy || '', loadError, automaticError: automatic.error, run, load, close, login, importAuth, useCredit, menu, openSettings, refresh, savePreferences};
+  return {state, dialog, setDialog, busy: busy || state?.tray_busy || '', loadError, automaticError, run, load, close, login, importAuth, prepareCredit, menu, openSettings, refresh, savePreferences};
 }

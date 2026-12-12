@@ -54,7 +54,7 @@ export function useSessionBrowser(active: boolean) {
       setList(previous => append && previous ? {...result, sessions: [...previous.sessions, ...result.sessions]} : result);
     } catch (error) {if (request === listRequest.current) setListError(errorText(error))}
     finally {if (request === listRequest.current) {setListLoading(false); listRequest.current = 0}}
-  }, [search, project, date, list?.next_cursor, refreshVersion]);
+  }, [search, project, date, list?.next_cursor, listKey]);
 
   useEffect(() => {
     cancelList();
@@ -63,8 +63,7 @@ export function useSessionBrowser(active: boolean) {
     setListLoading(true);
     const timer = setTimeout(() => void loadList(), search ? 300 : 0);
     return () => {clearTimeout(timer); cancelList()};
-    // Pagination changes are handled by explicit actions, not another scan.
-  }, [active, search, project, date, refreshVersion]);
+  }, [active, search, listKey, loadList]);
 
   const loadDetail = useCallback(async (eventID = '', append = false, textOffset = 0) => {
     if (!id) return;
@@ -90,7 +89,7 @@ export function useSessionBrowser(active: boolean) {
       });
     } catch (error) {if (request === detailRequest.current) setDetailError(errorText(error))}
     finally {if (request === detailRequest.current) {setDetailLoading(false); detailRequest.current = 0}}
-  }, [id, filter, detail?.next_cursor, refreshVersion, target, initialEvent, initialOffset]);
+  }, [id, filter, detail?.next_cursor, detailKey, target]);
 
   useEffect(() => {
     cancelDetail();
@@ -98,8 +97,7 @@ export function useSessionBrowser(active: boolean) {
     if (loadedDetailKey.current === detailKey) return;
     void loadDetail(filter === 'all' ? target?.event_id ?? initialEvent : '', false, filter === 'all' ? target?.text_offset ?? initialOffset : 0);
     return () => cancelDetail();
-    // Cursor updates must not reload the first page.
-  }, [active, id, filter, initialEvent, initialOffset, refreshVersion, target]);
+  }, [active, id, filter, initialEvent, initialOffset, detailKey, loadDetail, target]);
 
   const select = (session: SessionSummary) => {setSelected(session); setSelectedSearch(listSearch); setFilter(session.match_event_id ? 'all' : 'chat'); setTarget(null); setMobileDetail(true)};
   const focusSearch = () => {setMobileDetail(false); requestAnimationFrame(() => searchRef.current?.focus())};

@@ -36,10 +36,10 @@ export interface DialogProps {
 
 interface DialogHostProps extends DialogProps {
   dialog: Dialog | null;
-  useCredit: (account: Account, creditID?: string) => void;
+  prepareCredit: (account: Account, creditID?: string) => void;
 }
 
-export function DialogHost({dialog, useCredit, ...props}: DialogHostProps) {
+export function DialogHost({dialog, prepareCredit, ...props}: DialogHostProps) {
   let content: ReactNode = null;
   switch (dialog?.kind) {
     case 'resume': content = <ResumeSessionDialog {...props} session={dialog.session} />; break;
@@ -53,7 +53,7 @@ export function DialogHost({dialog, useCredit, ...props}: DialogHostProps) {
       content = <BackupDialogs {...props} dialog={dialog} />;
       break;
     case 'consume': case 'credits':
-      content = <CreditDialogs {...props} dialog={dialog} useCredit={useCredit} />;
+      content = <CreditDialogs {...props} dialog={dialog} prepareCredit={prepareCredit} />;
       break;
   }
   const installing = dialog?.kind === 'update' && !!props.state.update.phase;

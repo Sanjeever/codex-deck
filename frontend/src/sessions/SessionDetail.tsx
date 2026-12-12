@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {Button, Dropdown, Input, Spinner, TextField} from '@heroui/react';
 import {backend, type SessionMatchPage, type SessionSummary} from '../bridge/api';
 import {groupBy, localDate, localTime, projectLabel, ReadIssues} from './SessionText';
@@ -21,7 +21,10 @@ export function SessionDetail({browser: b, active, safeText, keyboardEnabled, on
   const copyRequest = useRef(0);
   const latestSafeText = useRef(safeText);
   useEffect(() => {latestSafeText.current = safeText}, [safeText]);
-  useEffect(() => {copyRequest.current++; setCopying(false); setCopyError(''); return () => {copyRequest.current++}}, [b.selected?.id, b.detail?.revision, active]);
+  useEffect(() => {
+    setCopying(false); setCopyError('');
+    return () => {copyRequest.current = 0};
+  }, [b.selected?.id, b.detail?.revision, active]);
   const matchRequest = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const findButton = useRef<HTMLButtonElement>(null);
@@ -43,13 +46,13 @@ export function SessionDetail({browser: b, active, safeText, keyboardEnabled, on
     } catch (error) {if (request === matchRequest.current) setFindError(errorText(error))}
     finally {if (request === matchRequest.current) {setFinding(false); matchRequest.current = 0}}
   };
+  const searchFile = useEffectEvent(() => void find());
   useEffect(() => {
     cancelFind(); setMatches(null); setMatchIndex(-1); setFindError(''); setFinding(false);
     if (!id || !findQuery.trim() || !active) return;
     setFinding(true);
-    const timer = setTimeout(() => void find(), 300);
+    const timer = setTimeout(searchFile, 300);
     return () => {clearTimeout(timer); cancelFind()};
-    // Search covers the whole file independently of displayed pages or filters.
   }, [id, findQuery, active, b.refreshVersion]);
   useEffect(() => {setFindQuery(''); setShowFind(false); setShowInfo(false); setExpanded(false); heading.current?.focus()}, [id]);
   const jumpMatch = (direction: number, focus = true) => {
@@ -66,7 +69,8 @@ export function SessionDetail({browser: b, active, safeText, keyboardEnabled, on
   const turns = groupBy(page?.events ?? [], event => event.turn);
   const copy = async (turn: number | null = null) => {
     if (!page || copying) return;
-    const request = ++copyRequest.current;
+    const request = nextSessionRequest();
+    copyRequest.current = request;
     setCopying(true); setCopyError('');
     try {
       const eventID = turn === null ? '' : page.turns.find(item => item.number === turn)?.event_id ?? '';
