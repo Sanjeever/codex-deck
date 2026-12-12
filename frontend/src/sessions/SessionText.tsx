@@ -25,6 +25,7 @@ export function ReadIssues({
   safeText: (text: string) => string;
 }) {
   const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(25);
   if (!issues.length) return null;
   return (
     <details
@@ -34,11 +35,15 @@ export function ReadIssues({
     >
       <summary>{t('sessions:issues', { count: issues.length })}</summary>
       {open &&
-        issues.map((issue, index) => (
+        issues.slice(0, limit).map((issue, index) => (
           <p key={index}>
             {safeText(`${issue.file}${issue.line ? `:${issue.line}` : ''} · ${issue.message}`)}
+            {(issue.count ?? 0) > 1 && ` × ${issue.count}`}
           </p>
         ))}
+      {open && issues.length > limit && (
+        <button onClick={() => setLimit(limit + 25)}>{t('sessions:nextIssues')}</button>
+      )}
     </details>
   );
 }

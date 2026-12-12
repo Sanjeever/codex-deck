@@ -175,6 +175,7 @@ interface Backend {
     request_id?: number;
   }): Promise<SessionMatchPage>;
   ReadSessionText(query: {
+    change_path?: string;
     id: string;
     event_id: string;
     revision: string;
@@ -242,6 +243,7 @@ export function backend(): Backend {
 }
 
 export interface SessionIssue {
+  count?: number;
   file: string;
   line?: number;
   message: string;
@@ -252,6 +254,12 @@ export interface SessionResumePlan {
   shell: string;
 }
 export interface SessionSummary {
+  codex_id?: string;
+  subagent?: boolean;
+  cli?: string;
+  tokens?: number;
+  failures?: number;
+  compactions?: number;
   id: string;
   resume_command?: string;
   title: string;
@@ -266,6 +274,12 @@ export interface SessionSummary {
   match_text_offset?: number;
 }
 export interface SessionEvent {
+  deferred?: boolean;
+  changes?: { path: string; type: string; move?: string }[];
+  action?: string;
+  phase?: string;
+  exit_code?: number;
+  duration_ms?: number;
   id: string;
   turn: number;
   kind: string;
@@ -276,10 +290,17 @@ export interface SessionEvent {
   text_cursor: number;
 }
 export interface SessionTurn {
+  activities?: number;
+  failed?: number;
+  final?: boolean;
   number: number;
   event_id: string;
 }
 export interface SessionListQuery {
+  preview?: boolean;
+  agents?: string;
+  model?: string;
+  scope?: 'content' | 'metadata';
   search: string;
   project: string;
   date: string;
@@ -287,6 +308,8 @@ export interface SessionListQuery {
   request_id?: number;
 }
 export interface SessionListPage {
+  partial?: boolean;
+  models?: string[];
   sessions: SessionSummary[];
   projects: string[];
   dates: string[];
@@ -296,6 +319,8 @@ export interface SessionListPage {
   issues: SessionIssue[];
 }
 export interface SessionReadQuery {
+  lazy?: boolean;
+  turn?: number;
   id: string;
   cursor: string;
   event_id: string;

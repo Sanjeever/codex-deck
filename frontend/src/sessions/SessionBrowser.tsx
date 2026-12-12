@@ -3,6 +3,7 @@ import { SessionDetail } from './SessionDetail';
 import type { SessionBrowserController } from './useSessionBrowser';
 import type { SessionSummary } from '../bridge/api';
 import './sessions.css';
+import { Group, Panel, Separator } from 'react-resizable-panels';
 
 export function SessionBrowser({
   browser,
@@ -19,22 +20,37 @@ export function SessionBrowser({
 }) {
   return (
     <div className="session-area" hidden={!active}>
-      <div
+      <Group
+        orientation="horizontal"
+        style={{ height: 'max(320px, calc(100dvh - 84px))' }}
         className={`session-workspace ${browser.mobileDetail && browser.selected ? 'show-detail' : ''}`}
       >
-        <SessionList
-          browser={browser}
-          safeText={safeText}
-          keyboardEnabled={active && keyboardEnabled}
-        />
-        <SessionDetail
-          browser={browser}
-          active={active}
-          safeText={safeText}
-          keyboardEnabled={keyboardEnabled}
-          onResume={onResume}
-        />
-      </div>
+        <Panel
+          id="session-list"
+          panelRef={browser.panel}
+          collapsible={!!browser.selected}
+          defaultSize="300px"
+          minSize="240px"
+          maxSize="42%"
+          onResize={(size) => browser.setCollapsed(size.inPixels === 0)}
+        >
+          <SessionList
+            browser={browser}
+            safeText={safeText}
+            keyboardEnabled={active && keyboardEnabled}
+          />
+        </Panel>
+        <Separator className="session-divider" />
+        <Panel id="session-detail" minSize="52%">
+          <SessionDetail
+            browser={browser}
+            active={active}
+            safeText={safeText}
+            keyboardEnabled={keyboardEnabled}
+            onResume={onResume}
+          />
+        </Panel>
+      </Group>
     </div>
   );
 }

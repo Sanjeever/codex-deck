@@ -9,7 +9,17 @@ import {
 } from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { Spinner } from '../components/ui/spinner';
-import { ArrowDown, ArrowUp, Ellipsis, Info, Search, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Ellipsis,
+  Info,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  X,
+} from 'lucide-react';
 import { IconButton } from '../app/IconButton';
 import { backend, type SessionMatchPage, type SessionSummary } from '../bridge/api';
 import { groupBy, localDate, localTime, projectLabel, ReadIssues } from './SessionText';
@@ -189,9 +199,59 @@ export function SessionDetail({
               {t('sessions:back')}
             </Button>
             <div className="session-detail-title">
+              <IconButton
+                className="list-toggle"
+                label={t(b.collapsed ? 'sessions:showList' : 'sessions:hideList')}
+                aria-expanded={!b.collapsed}
+                onClick={() =>
+                  b.collapsed ? b.panel.current?.expand() : b.panel.current?.collapse()
+                }
+              >
+                {b.collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              </IconButton>
               <h2 ref={heading} tabIndex={-1}>
                 {safeText(session.title || t('sessions:missingRequest'))}
               </h2>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline">
+                    {t('sessions:continue')}
+                    <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    disabled={!session.resume_command}
+                    onSelect={() =>
+                      void copyToClipboard(session.resume_command!, t('sessions:resumeCommand'))
+                    }
+                  >
+                    {t('sessions:copyResume')}
+                  </DropdownMenuItem>
+                  {onResume && (
+                    <DropdownMenuItem
+                      disabled={!session.resume_command || !session.project || !keyboardEnabled}
+                      onSelect={() => onResume(session)}
+                    >
+                      {t('sessions:resume')}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    disabled={!session.codex_id}
+                    onSelect={() => void copyToClipboard(session.codex_id!, t('sessions:id'))}
+                  >
+                    {t('sessions:copyID')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!session.project}
+                    onSelect={() =>
+                      void copyToClipboard(safeText(session.project), t('sessions:project'))
+                    }
+                  >
+                    {t('sessions:copyDir')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <IconButton
                 label={t('sessions:infoTitle')}
                 aria-expanded={showInfo}
@@ -199,62 +259,6 @@ export function SessionDetail({
               >
                 <Info size={16} />
               </IconButton>
-            </div>
-            <div className="session-detail-meta">
-              <span title={safeText(session.project)}>
-                {safeText(projectLabel(session.project, b.list?.projects ?? []))}
-              </span>
-              <time>
-                {localDate(session.updated_at)} · {localTime(session.updated_at)}
-              </time>
-            </div>
-            {showInfo && (
-              <dl className="session-info">
-                <dt>{t('sessions:project')}</dt>
-                <dd>{safeText(session.project || t('sessions:unknownProject'))}</dd>
-                {session.models.length > 0 && (
-                  <>
-                    <dt>{t('sessions:models')}</dt>
-                    <dd>{safeText(session.models.join(' / '))}</dd>
-                  </>
-                )}
-                <dt>{t('sessions:records')}</dt>
-                <dd>
-                  {t('sessions:turns', { turns: session.turn_count, tools: session.tool_count })}
-                </dd>
-              </dl>
-            )}
-          </header>
-          <div className="session-detail-toolbar">
-            <div className="session-event-filters" aria-label={t('sessions:filter')}>
-              {[
-                { id: 'chat', label: t('sessions:conversation') },
-                { id: 'all', label: t('sessions:all') },
-                { id: 'error', label: t('sessions:errors') },
-              ].map((item) => (
-                <Button
-                  key={item.id}
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={b.filter === item.id}
-                  className={b.filter === item.id ? 'is-active' : ''}
-                  onClick={() => b.setFilter(item.id)}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </div>
-            <div className="session-detail-actions">
-              {onResume && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!session.resume_command || !session.project || !keyboardEnabled}
-                  onClick={() => onResume(session)}
-                >
-                  {t('sessions:resume')}
-                </Button>
-              )}
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label={t('sessions:actions')}
@@ -270,27 +274,123 @@ export function SessionDetail({
                   >
                     {t('sessions:copyConversation')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void copyToClipboard(session.resume_command!, t('sessions:resumeCommand'));
-                    }}
-                    disabled={!session.resume_command}
-                  >
-                    <span title={session.resume_command || t('sessions:invalidID')}>
-                      {t('sessions:copyResume')}
-                    </span>
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {b.filter !== 'chat' && (
+            </div>
+            <div className="session-detail-meta">
+              <span title={safeText(session.project)}>
+                {safeText(projectLabel(session.project, b.list?.projects ?? []))}
+              </span>
+              <time>
+                {localDate(session.updated_at)} · {localTime(session.updated_at)}
+              </time>
+            </div>
+            {showInfo && (
+              <dl className="session-info">
+                {session.codex_id && (
+                  <>
+                    <dt>{t('sessions:id')}</dt>
+                    <dd>
+                      <code>{session.codex_id}</code>
+                    </dd>
+                  </>
+                )}
+                {session.cli && (
+                  <>
+                    <dt>Codex CLI</dt>
+                    <dd>{safeText(session.cli)}</dd>
+                  </>
+                )}
+                {session.created_at && (
+                  <>
+                    <dt>{t('sessions:created')}</dt>
+                    <dd>
+                      {localDate(session.created_at)} · {localTime(session.created_at)}
+                    </dd>
+                  </>
+                )}
+                {session.tokens != null && (
+                  <>
+                    <dt>{t('sessions:tokens')}</dt>
+                    <dd>{session.tokens.toLocaleString()}</dd>
+                  </>
+                )}
+                {!!session.compactions && (
+                  <>
+                    <dt>{t('sessions:compactions')}</dt>
+                    <dd>{session.compactions}</dd>
+                  </>
+                )}
+                {b.list?.source && (
+                  <>
+                    <dt>{t('sessions:source')}</dt>
+                    <dd>{safeText(b.list.source)}</dd>
+                  </>
+                )}
+                <dt>{t('sessions:project')}</dt>
+                <dd>{safeText(session.project || t('sessions:unknownProject'))}</dd>
+                {session.models.length > 0 && (
+                  <>
+                    <dt>{t('sessions:models')}</dt>
+                    <dd>{safeText(session.models.join(' / '))}</dd>
+                  </>
+                )}
+                {page && (
+                  <>
+                    <dt>{t('sessions:records')}</dt>
+                    <dd>
+                      {t('sessions:turns', {
+                        turns: session.turn_count,
+                        tools: session.tool_count,
+                      })}
+                    </dd>
+                  </>
+                )}
+              </dl>
+            )}
+          </header>
+          <div className="session-detail-toolbar">
+            <div className="session-event-filters" aria-label={t('sessions:filter')}>
+              {[
+                { id: 'chat', label: t('sessions:conversation') },
+                { id: 'changes', label: t('sessions:changes') },
+                { id: 'all', label: t('sessions:activity') },
+              ].map((item) => (
                 <Button
-                  size="sm"
+                  key={item.id}
                   variant="ghost"
-                  className="session-expand"
-                  onClick={() => setExpanded((value) => !value)}
+                  size="sm"
+                  aria-pressed={(b.filter === 'error' ? 'all' : b.filter) === item.id}
+                  className={
+                    (b.filter === 'error' ? 'all' : b.filter) === item.id ? 'is-active' : ''
+                  }
+                  onClick={() => b.setFilter(item.id)}
                 >
-                  {expanded ? t('sessions:collapseTools') : t('sessions:expandTools')}
+                  {item.label}
                 </Button>
+              ))}
+            </div>
+            <div className="session-detail-actions">
+              {(b.filter === 'all' || b.filter === 'error') && (
+                <>
+                  <Button
+                    size="sm"
+                    variant={b.filter === 'error' ? 'secondary' : 'ghost'}
+                    aria-pressed={b.filter === 'error'}
+                    onClick={() => b.setFilter(b.filter === 'error' ? 'all' : 'error')}
+                  >
+                    {t('sessions:errors')}
+                    {session.failures ? ' ' + session.failures : ''}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="session-expand"
+                    onClick={() => setExpanded((value) => !value)}
+                  >
+                    {expanded ? t('sessions:collapseTools') : t('sessions:expandTools')}
+                  </Button>
+                </>
               )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -304,10 +404,15 @@ export function SessionDetail({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" aria-label={t('sessions:turnList')}>
+                  {!!page?.turns.length && (
+                    <DropdownMenuItem onSelect={() => b.jumpTurn(page.turns.at(-1)!.event_id)}>
+                      {t('sessions:latest')}
+                    </DropdownMenuItem>
+                  )}
                   {page?.turns.map((turn) => (
                     <DropdownMenuItem
                       key={turn.event_id}
-                      onSelect={() => b.jump({ event_id: turn.event_id, text_offset: 0 })}
+                      onSelect={() => b.jumpTurn(turn.event_id)}
                     >
                       {t('sessions:turnTitle', { value: turn.number })}
                     </DropdownMenuItem>
@@ -442,9 +547,11 @@ export function SessionDetail({
                 <h3>
                   {b.filter === 'error'
                     ? t('sessions:noErrors')
-                    : b.filter === 'chat'
-                      ? t('sessions:noConversation')
-                      : t('sessions:noRecords')}
+                    : b.filter === 'changes'
+                      ? t('sessions:noChanges')
+                      : b.filter === 'chat'
+                        ? t('sessions:noConversation')
+                        : t('sessions:noRecords')}
                 </h3>
               </div>
             )}

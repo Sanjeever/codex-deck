@@ -3,7 +3,8 @@ import { useRef, type KeyboardEvent } from 'react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Spinner } from '../components/ui/spinner';
-import { X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { SessionFilters } from './SessionFilters';
 import { groupBy, Highlight, projectLabel, localDate, localTime, ReadIssues } from './SessionText';
 import type { SessionBrowserController } from './useSessionBrowser';
 
@@ -47,25 +48,33 @@ export function SessionList({
     <section className="session-browser" aria-label={t('sessions:list')}>
       <div className="session-browser-controls">
         <div className="session-search">
-          <span aria-hidden="true">⌕</span>
+          <Search size={15} className="shrink-0 text-muted-foreground" />
           <Input
             aria-label={t('sessions:search')}
             value={b.search}
             onChange={(e) => b.setSearch(e.target.value)}
-
             ref={b.searchRef}
             placeholder={t('sessions:searchPlaceholder')}
             autoComplete="off"
             aria-keyshortcuts="Control+f Meta+f Control+k Meta+k"
             onKeyDown={(event) => {
               if (
-                keyboardEnabled &&
-                event.key === 'ArrowDown' &&
-                !event.altKey &&
-                !event.ctrlKey &&
-                !event.metaKey &&
-                !event.nativeEvent.isComposing
-              ) {
+                !keyboardEnabled ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.nativeEvent.isComposing
+              )
+                return;
+              if (event.key === 'Enter' && b.search.trim()) {
+                event.preventDefault();
+                b.setContent(true);
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                b.setSearch('');
+              }
+              if (event.key === 'ArrowDown') {
                 const item =
                   list.current?.querySelector<HTMLButtonElement>(
                     '.session-list-item[aria-pressed="true"]',
@@ -87,47 +96,23 @@ export function SessionList({
               <X size={14} />
             </Button>
           ) : (
-            <kbd>⌘ / Ctrl F</kbd>
+            <kbd>{navigator.platform.includes('Mac') ? '⌘ K' : 'Ctrl K'}</kbd>
           )}
         </div>
 
-        <div className="session-filters">
-          <label className="session-filter">
-            <select
-              aria-label={t('sessions:byProject')}
-              value={b.project ? String((b.list?.projects ?? []).indexOf(b.project) + 1) : ''}
-              onChange={(event) =>
-                b.setProject(
-                  event.target.value
-                    ? (b.list?.projects[Number(event.target.value) - 1] ?? b.project)
-                    : '',
-                )
-              }
-            >
-              <option value="">{t('sessions:allProjects')}</option>
-              {b.project && !b.list?.projects.includes(b.project) && (
-                <option value="0">{safeText(b.project)}</option>
-              )}
-              {(b.list?.projects ?? []).map((project, index) => (
-                <option key={project} value={String(index + 1)}>
-                  {safeText(projectLabel(project, b.list?.projects ?? []))}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="session-filter">
-            <select
-              aria-label={t('sessions:byDate')}
-              value={b.date}
-              onChange={(event) => b.setDate(event.target.value)}
-            >
-              <option value="">{t('sessions:allDates')}</option>
-              {(b.list?.dates ?? []).map((date) => (
-                <option key={date}>{date}</option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <SessionFilters browser={b} safeText={safeText} />
+        {!!b.search.trim() && (
+          <Button
+            variant={b.content ? 'secondary' : 'ghost'}
+            size="sm"
+            className="w-full justify-between"
+            aria-pressed={b.content}
+            onClick={() => b.setContent(!b.content)}
+          >
+            {t('sessions:contentSearch')}
+            <kbd>↵</kbd>
+          </Button>
+        )}
       </div>
       <div ref={list} className="session-list" aria-busy={b.listLoading} onKeyDown={move}>
         {b.listError && (
@@ -138,7 +123,7 @@ export function SessionList({
             </Button>
           </div>
         )}
-        {b.listLoading && (
+        {b.listLoading && !b.list?.sessions.length && (
           <p role="status" className="session-loading">
             <Spinner />
             {t('sessions:loading')}
@@ -147,13 +132,13 @@ export function SessionList({
         {!b.listLoading && !b.listError && b.list && !b.list.sessions.length && (
           <div className="session-no-results">
             <h2>
-              {b.search || b.project || b.date
+              {b.search || b.project || b.date || b.model || b.agents !== 'main'
                 ? t('sessions:noResults')
                 : b.list.missing
                   ? t('sessions:missing')
                   : t('sessions:empty')}
             </h2>
-            {b.search || b.project || b.date ? (
+            {b.search || b.project || b.date || b.model || b.agents !== 'main' ? (
               <Button
                 variant="secondary"
                 size="sm"
@@ -161,6 +146,8 @@ export function SessionList({
                   b.setSearch('');
                   b.setProject('');
                   b.setDate('');
+                  b.setAgents('main');
+                  b.setModel('');
                 }}
               >
                 {t('accounts:clearFilters')}
@@ -174,7 +161,7 @@ export function SessionList({
         )}
         {[...groups].map(([date, sessions]) => (
           <section className="session-date-group" key={date}>
-            <h2>{date}</h2>
+            <h2>{dateLabel(date)}</h2>
             {sessions.map((session) => (
               <button
                 key={session.id}
@@ -197,7 +184,7 @@ export function SessionList({
                     query={query}
                   />
                 </span>
-                {b.listSearch && session.snippet && (
+                {b.content && b.listSearch && session.snippet && (
                   <span className="session-item-excerpt">
                     <Highlight text={safeText(session.snippet)} query={query} />
                   </span>
@@ -206,7 +193,7 @@ export function SessionList({
             ))}
           </section>
         ))}
-        {b.list?.next_cursor && (
+        {b.list?.next_cursor && !b.listLoading && (
           <Button
             size="sm"
             variant="secondary"
@@ -218,14 +205,19 @@ export function SessionList({
         )}
         <ReadIssues issues={b.list?.issues ?? []} safeText={safeText} />
       </div>
-      <footer className="session-list-footer">
-        {b.list?.source && (
-          <details className="session-source-info">
-            <summary>{t('sessions:source')}</summary>
-            <code>{safeText(b.list.source)}</code>
-          </details>
-        )}
-      </footer>
+      {b.listLoading && !!b.list?.sessions.length && (
+        <div className="session-loading" role="status">
+          <Spinner />
+          {t(b.content ? 'sessions:searching' : 'sessions:loading')}
+        </div>
+      )}
     </section>
   );
+}
+function dateLabel(date: string) {
+  const now = new Date();
+  if (localDate(now.toISOString()) === date) return t('sessions:today');
+  now.setDate(now.getDate() - 1);
+  if (localDate(now.toISOString()) === date) return t('sessions:yesterday');
+  return date;
 }

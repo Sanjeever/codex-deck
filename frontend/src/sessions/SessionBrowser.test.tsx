@@ -109,7 +109,7 @@ it('会话菜单复制真实恢复命令，复制本轮使用全文并沿用隐�
   await flush();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
-  pressControl(screen.getByRole('button', { name: '会话操作' }));
+  pressControl(screen.getByRole('button', { name: '继续会话' }));
   await flush();
   fireEvent.click(screen.getByRole('menuitem', { name: '复制恢复命令' }));
   await flush();
@@ -141,11 +141,15 @@ it('切换会话时取消旧对话复制，缺少真实 ID 时停用恢复命令
   await flush();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
-  pressControl(screen.getByRole('button', { name: '会话操作' }));
+  pressControl(screen.getByRole('button', { name: '继续会话' }));
   await flush();
   expect(screen.getByRole('menuitem', { name: '复制恢复命令' }).getAttribute('aria-disabled')).toBe(
     'true',
   );
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await flush();
+  pressControl(screen.getByRole('button', { name: '会话操作' }));
+  await flush();
   let finish!: (page: SessionReadPage) => void;
   api.ReadSession.mockImplementationOnce(
     () =>
@@ -162,6 +166,36 @@ it('切换会话时取消旧对话复制，缺少真实 ID 时停用恢复命令
   });
   expect(writeText).not.toHaveBeenCalled();
   Reflect.deleteProperty(navigator, 'clipboard');
+});
+
+it('先显示近期预览，完整列表替换预览，输入搜索元数据，回车后分批搜索正文', async () => {
+  let finish!: (page: SessionListPage) => void;
+  api.ListSessions.mockResolvedValueOnce({ ...listPage(), partial: true })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(listPage([]))
+    .mockResolvedValueOnce({ ...listPage(), next_cursor: 'scan' })
+    .mockResolvedValueOnce(listPage([summary('two')]));
+  render(<Harness />);
+  await flush();
+  expect(screen.getByRole('button', { name: /请求 one/ })).toBeTruthy();
+  await act(async () => finish(listPage([summary('three')])));
+  expect(screen.queryByRole('button', { name: /请求 one/ })).toBeNull();
+  const input = screen.getByRole('textbox', { name: '搜索全部会话' });
+  fireEvent.change(input, { target: { value: 'term' } });
+  await flush(100);
+  expect(api.ListSessions.mock.calls.at(-1)?.[0].scope).toBe('metadata');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await flush();
+  expect(api.ListSessions.mock.calls.at(-1)?.[0]).toMatchObject({
+    scope: 'content',
+    cursor: 'scan',
+  });
+  expect(screen.getAllByRole('button', { name: /请求/ })).toHaveLength(2);
 });
 
 it('列表方向键只移动焦点，Enter 才读取详情，停用期间不响应导航', async () => {
@@ -257,9 +291,10 @@ it('由真实请求展示来源、选择详情、筛选和后续分页', async (
   }).mockResolvedValueOnce(detailPage('one', [event('e2', '后续回复', 'assistant')]));
   render(<Harness />);
   await flush();
-  expect(screen.getByText('D:/isolated/sessions')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
+  fireEvent.click(screen.getByRole('button', { name: '会话信息' }));
+  expect(screen.getByText('D:/isolated/sessions')).toBeTruthy();
   expect(screen.getByText('用户正文')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '加载后续记录' }));
   await flush();
@@ -270,11 +305,13 @@ it('由真实请求展示来源、选择详情、筛选和后续分页', async (
   await flush();
   expect(api.ListSessions.mock.calls[1][0].cursor).toBe('next-list');
   expect(screen.getByRole('button', { name: /请求 two/ })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: '按项目筛选' }), {
-    target: { value: '1' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: '按项目筛选' }));
+  await flush();
+  fireEvent.click(screen.getByRole('option', { name: 'project' }));
   await flush();
   expect(api.ListSessions.mock.calls.at(-1)?.[0].project).toBe('/project');
+  fireEvent.click(screen.getByRole('button', { name: '活动' }));
+  await flush();
   fireEvent.click(screen.getByRole('button', { name: '异常' }));
   await flush();
   expect(api.ReadSession.mock.calls.at(-1)?.[0].filter).toBe('error');
@@ -448,7 +485,7 @@ it('工具默认折叠、未知状态准确，分段失败可显式重试', asyn
   await flush();
   fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
   await flush();
-  fireEvent.click(screen.getByRole('button', { name: '全部记录' }));
+  fireEvent.click(screen.getByRole('button', { name: '活动' }));
   await flush();
   const details = container.querySelector('.session-tool-event details') as HTMLDetailsElement;
   expect(details.open).toBe(false);
@@ -487,6 +524,7 @@ it('切回工作区保留列表和详情，筛选更新期间仍可阅读已有�
         resolveRefresh = resolve;
       }),
   );
+  fireEvent.click(screen.getByRole('button', { name: '筛选' }));
   fireEvent.change(screen.getByRole('combobox', { name: '按日期筛选' }), {
     target: { value: '2026-10-13' },
   });
@@ -551,7 +589,7 @@ it('默认只读对话，统计与查找按需展开，连续工具按组折叠'
   fireEvent.click(screen.getByRole('button', { name: '查找' }));
   await flush();
   expect(screen.getByRole('textbox', { name: '查找当前会话' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '全部记录' }));
+  fireEvent.click(screen.getByRole('button', { name: '活动' }));
   await flush();
   expect(container.querySelectorAll('.session-tool-group').length).toBe(2);
   expect(screen.getByText('1 次失败')).toBeTruthy();

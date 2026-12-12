@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { usePanelRef } from 'react-resizable-panels';
 import { errorText } from '../i18n';
 import {
   backend,
@@ -15,7 +16,16 @@ export type DisplayPage = SessionReadPage & { textStarts?: Record<string, number
 
 export function useSessionBrowser(active: boolean) {
   const searchRef = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState('');
+  const [search, updateSearch] = useState('');
+  const [content, setContent] = useState(false);
+  const [agents, setAgents] = useState('main');
+  const [model, setModel] = useState('');
+  const panel = usePanelRef();
+  const [collapsed, setCollapsed] = useState(false);
+  const setSearch = (value: string) => {
+    updateSearch(value);
+    setContent(false);
+  };
   const [project, setProject] = useState('');
   const [date, setDate] = useState('');
   const [list, setList] = useState<SessionListPage | null>(null);
@@ -42,7 +52,7 @@ export function useSessionBrowser(active: boolean) {
   const id = selected?.id ?? '';
   const initialEvent = selected?.match_event_id ?? '';
   const initialOffset = selected?.match_text_offset ?? 0;
-  const listKey = JSON.stringify([search, project, date, refreshVersion]);
+  const listKey = JSON.stringify([search, content, agents, model, project, date, refreshVersion]);
   const detailKey = JSON.stringify([
     id,
     filter,
@@ -71,26 +81,50 @@ export function useSessionBrowser(active: boolean) {
   const loadList = useCallback(
     async (append = false) => {
       cancelList();
-      const request = nextSessionRequest();
-      listRequest.current = request;
+      let request = 0;
       setListLoading(true);
       setListError('');
       try {
-        const result = await backend().ListSessions({
-          search,
-          project,
-          date,
-          cursor: append ? (list?.next_cursor ?? '') : '',
-          request_id: request,
-        });
-        if (request !== listRequest.current) return;
+        let cursor = append ? (list?.next_cursor ?? '') : '';
+        let preview = !list && !search && !append;
+        let accumulated = append ? list : null;
+        let received = 0;
+        do {
+          request = nextSessionRequest();
+          listRequest.current = request;
+          const result: SessionListPage = await backend().ListSessions({
+            search,
+            project,
+            date,
+            cursor,
+            preview,
+            model,
+            agents,
+            scope: content ? 'content' : 'metadata',
+            request_id: request,
+          });
+          if (request !== listRequest.current) return;
+          const earlier = accumulated;
+          accumulated =
+            earlier && cursor
+              ? {
+                  ...result,
+                  sessions: [...earlier.sessions, ...result.sessions],
+                  issues: [
+                    ...new Map(
+                      [...earlier.issues, ...result.issues].map((i) => [JSON.stringify(i), i]),
+                    ).values(),
+                  ],
+                }
+              : result;
+          setListSearch(search);
+          setList(accumulated);
+          cursor = result.next_cursor;
+          received += result.sessions.length;
+          preview = false;
+          if (!result.partial && (!content || !cursor || received >= 40)) break;
+        } while (request === listRequest.current);
         loadedListKey.current = listKey;
-        setListSearch(search);
-        setList((previous) =>
-          append && previous
-            ? { ...result, sessions: [...previous.sessions, ...result.sessions] }
-            : result,
-        );
       } catch (error) {
         if (request === listRequest.current) setListError(errorText(error));
       } finally {
@@ -100,8 +134,9 @@ export function useSessionBrowser(active: boolean) {
         }
       }
     },
-    [search, project, date, list?.next_cursor, listKey],
+    [search, project, date, list, content, model, agents, listKey],
   );
+  const startList = useEffectEvent(() => void loadList());
 
   useEffect(() => {
     cancelList();
@@ -111,12 +146,12 @@ export function useSessionBrowser(active: boolean) {
     }
     if (loadedListKey.current === listKey) return;
     setListLoading(true);
-    const timer = setTimeout(() => void loadList(), search ? 300 : 0);
+    const timer = setTimeout(startList, search && !content ? 70 : 0);
     return () => {
       clearTimeout(timer);
       cancelList();
     };
-  }, [active, search, listKey, loadList]);
+  }, [active, search, content, listKey]);
 
   const loadDetail = useCallback(
     async (eventID = '', append = false, textOffset = 0) => {
@@ -130,6 +165,7 @@ export function useSessionBrowser(active: boolean) {
         const result: DisplayPage = await backend().ReadSession({
           id,
           filter,
+          lazy: true,
           event_id: eventID,
           cursor: append ? (detail?.next_cursor ?? '') : '',
           request_id: request,
@@ -187,7 +223,11 @@ export function useSessionBrowser(active: boolean) {
     }
     if (loadedDetailKey.current === detailKey) return;
     void loadDetail(
-      filter === 'all' ? (target?.event_id ?? initialEvent) : '',
+      filter === 'all'
+        ? (target?.event_id ?? initialEvent)
+        : filter === 'chat'
+          ? (target?.event_id ?? '')
+          : '',
       false,
       filter === 'all' ? (target?.text_offset ?? initialOffset) : 0,
     );
@@ -196,13 +236,14 @@ export function useSessionBrowser(active: boolean) {
 
   const select = (session: SessionSummary) => {
     setSelected(session);
-    setSelectedSearch(listSearch);
+    setSelectedSearch(session.match_event_id ? listSearch : '');
     setFilter(session.match_event_id ? 'all' : 'chat');
     setTarget(null);
     setMobileDetail(true);
   };
   const focusSearch = () => {
     setMobileDetail(false);
+    panel.current?.expand();
     requestAnimationFrame(() => searchRef.current?.focus());
   };
   const refresh = () => setRefreshVersion((value) => value + 1);
@@ -212,6 +253,15 @@ export function useSessionBrowser(active: boolean) {
     setTarget({ ...match, focus });
   };
   return {
+    content,
+    setContent,
+    agents,
+    setAgents,
+    model,
+    setModel,
+    panel,
+    collapsed,
+    setCollapsed,
     searchRef,
     search,
     setSearch,
@@ -229,12 +279,24 @@ export function useSessionBrowser(active: boolean) {
     selected,
     selectedSearch,
     select,
-    focusEventID: filter === 'all' ? (target?.event_id ?? initialEvent) : '',
+    focusEventID:
+      filter === 'all'
+        ? (target?.event_id ?? initialEvent)
+        : filter === 'chat'
+          ? (target?.event_id ?? '')
+          : '',
     mobileDetail,
     setMobileDetail,
     focusSearch,
     filter,
-    setFilter,
+    setFilter: (value: string) => {
+      setTarget(null);
+      setFilter(value);
+    },
+    jumpTurn: (event_id: string) => {
+      setFilter('chat');
+      setTarget({ event_id, text_offset: 0, focus: true });
+    },
     detail,
     detailLoading,
     detailError,

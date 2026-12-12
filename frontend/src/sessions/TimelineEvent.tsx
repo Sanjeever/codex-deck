@@ -5,7 +5,7 @@ import { Copy } from 'lucide-react';
 import { IconButton } from '../app/IconButton';
 import { backend, type SessionEvent } from '../bridge/api';
 import { copyToClipboard } from '../bridge/clipboard';
-import { Highlight } from './SessionText';
+import { Highlight, localTime } from './SessionText';
 import { errorText } from '../i18n';
 
 export function TimelineEvent({
@@ -17,6 +17,7 @@ export function TimelineEvent({
   expanded,
   forceOpen = false,
   safeText,
+  changePath,
 }: {
   event: SessionEvent;
   sessionID: string;
@@ -26,6 +27,7 @@ export function TimelineEvent({
   expanded: boolean;
   forceOpen?: boolean;
   safeText: (text: string) => string;
+  changePath?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [fragment, setFragment] = useState({
@@ -61,6 +63,7 @@ export function TimelineEvent({
           id: sessionID,
           event_id: event.id,
           revision,
+          change_path: changePath,
           offset,
         });
         if (!mounted.current) return;
@@ -83,12 +86,21 @@ export function TimelineEvent({
     setError('');
   }, [event.text, event.text_cursor, textStart, revision]);
   useEffect(() => {
+    if (open && event.deferred && offset === null) setOffset(0);
+  }, [open, event.deferred, offset]);
+  useEffect(() => {
     if (offset === null) return;
     let current = true;
     setLoading(true);
     setError('');
     void backend()
-      .ReadSessionText({ id: sessionID, event_id: event.id, revision, offset })
+      .ReadSessionText({
+        id: sessionID,
+        event_id: event.id,
+        revision,
+        offset,
+        change_path: changePath,
+      })
       .then((result) => {
         if (current) setFragment({ text: result.text, start: offset, next: result.next_offset });
       })
@@ -101,7 +113,7 @@ export function TimelineEvent({
     return () => {
       current = false;
     };
-  }, [offset, event.id, sessionID, revision, attempt]);
+  }, [offset, event.id, sessionID, revision, attempt, changePath]);
   const partial = fragment.next > 0 || fragment.start > 0;
   const copyFragment = () =>
     void copyToClipboard(
@@ -111,32 +123,38 @@ export function TimelineEvent({
   const tool = event.kind !== 'user' && event.kind !== 'assistant';
   const text = (
     <>
-      <div className="session-copy-actions">
-        {!tool && <strong>{event.kind === 'user' ? t('sessions:user') : 'Codex'}</strong>}
-        {partial ? (
-          <Button size="sm" variant="ghost" disabled={loading || copying} onClick={copyFragment}>
-            {t('sessions:copyExcerpt')}
-          </Button>
-        ) : (
-          <IconButton
-            label={t('sessions:copyContent')}
-            disabled={loading || copying}
-            onClick={copyFragment}
-          >
-            <Copy size={14} />
-          </IconButton>
-        )}
-        {partial && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={loading || copying}
-            onClick={() => void copyFull()}
-          >
-            {copying ? t('sessions:loadingContent') : t('sessions:copyFull')}
-          </Button>
-        )}
-      </div>
+      {!!fragment.text && (
+        <div className="session-copy-actions">
+          {!tool && <strong>{event.kind === 'user' ? t('sessions:user') : 'Codex'}</strong>}
+          {partial ? (
+            <Button size="sm" variant="ghost" disabled={loading || copying} onClick={copyFragment}>
+              {t('sessions:copyExcerpt')}
+            </Button>
+          ) : (
+            <IconButton
+              label={t('sessions:copyContent')}
+              disabled={loading || copying}
+              onClick={copyFragment}
+            >
+              <Copy size={14} />
+            </IconButton>
+          )}
+          {partial && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={loading || copying}
+              onClick={() => void copyFull()}
+            >
+              {copying ? t('sessions:loadingContent') : t('sessions:copyFull')}
+            </Button>
+          )}
+        </div>
+      )}
+      {loading && <p role="status">{t('sessions:loadingRecords')}</p>}
+      {changePath && !fragment.text && !loading && !error && offset !== null && (
+        <p>{t('sessions:noPatch')}</p>
+      )}
       {fragment.start > 0 && (
         <p className="session-fragment-note">
           {t('sessions:startingAt', { position: fragment.start + 1 })}
@@ -191,7 +209,7 @@ export function TimelineEvent({
         : t('sessions:unknownStatus');
   return (
     <article
-      id={`event-${event.id}`}
+      id={changePath ? undefined : `event-${event.id}`}
       tabIndex={-1}
       className={
         tool
@@ -215,6 +233,11 @@ export function TimelineEvent({
                   : event.name || t('sessions:tool'),
               )}
             </span>
+            <time>{localTime(event.time)}</time>
+            {event.duration_ms != null && <span>{event.duration_ms} ms</span>}
+            {event.exit_code != null && (
+              <span>{t('sessions:exitCode', { code: event.exit_code })}</span>
+            )}
             {event.kind === 'tool' && (
               <span className={`session-tool-status ${event.status === 'error' ? 'error' : ''}`}>
                 {status}

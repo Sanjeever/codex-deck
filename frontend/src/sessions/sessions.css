@@ -8,7 +8,7 @@
   --session-highlight: oklch(0.93 0.09 90);
   --session-highlight-text: oklch(0.3 0.02 90);
   --session-radius: 6px;
-  --session-mono: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  --session-mono: 'Geist Mono Variable', 'SFMono-Regular', Consolas, monospace;
   --session-space: 8px;
 }
 .dark .session-area {
@@ -45,14 +45,21 @@
   border-radius: 2px;
 }
 .session-workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  height: max(320px, calc(100dvh - 84px));
+  border: 1px solid var(--border);
   background: var(--session-panel);
   border-radius: var(--session-radius);
   overflow: hidden;
 }
+.session-divider {
+  width: 1px;
+  background: var(--border);
+}
+.session-divider:hover,
+.session-divider:focus-visible {
+  background: var(--focus);
+}
 .session-browser {
+  height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -62,26 +69,24 @@
 .session-browser-controls {
   padding: calc(2 * var(--session-space));
 }
-.session-search-field {
-  width: 100%;
-}
 .session-search {
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   gap: var(--session-space);
   border-radius: var(--session-radius);
   background: var(--session-panel);
   padding: 0 10px;
-  height: 38px;
+  height: 34px;
 }
 .session-search:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
-.session-search .input {
+.session-search input {
   width: 100%;
   min-width: 0;
-  height: 34px;
+  height: 30px;
   padding: 0;
   background: transparent;
   box-shadow: none;
@@ -94,7 +99,7 @@
   white-space: nowrap;
   color: var(--session-secondary);
 }
-.session-search .button {
+.session-search button {
   min-width: 22px;
   width: 22px;
   height: 24px;
@@ -107,15 +112,22 @@
   gap: var(--session-space);
   margin-top: var(--session-space);
 }
-.session-filter {
-  min-width: 0;
+.session-options {
+  display: grid;
+  gap: 14px;
 }
-.session-filter select {
+.session-options label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.session-options select {
   width: 100%;
   font: inherit;
   color: var(--session-secondary);
   background: transparent;
-  border: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
   cursor: pointer;
   min-height: 32px;
   padding: 0 2px;
@@ -131,7 +143,7 @@
   scrollbar-color: var(--session-line) transparent;
 }
 .session-date-group h2 {
-  margin: 16px 12px 8px;
+  margin: 10px 12px 6px;
   font-size: 12px;
   color: var(--session-secondary);
   font-weight: 400;
@@ -141,21 +153,23 @@
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: var(--session-space);
+  gap: 4px;
+  transition: background-color 100ms;
   background: transparent;
-  padding: 12px;
-  margin-bottom: 4px;
+  padding: 9px 12px;
+  margin-bottom: 2px;
   border: 0;
   border-radius: var(--session-radius);
   color: var(--foreground);
 }
 .session-list-item:hover {
-  background: var(--session-selected);
+  background: var(--accent);
 }
 .session-list-item.is-selected {
-  background: var(--session-panel);
+  background: var(--secondary);
 }
 .session-item-top {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -174,7 +188,7 @@
   white-space: nowrap;
 }
 .session-item-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
   display: -webkit-box;
@@ -194,53 +208,31 @@
   overflow-wrap: anywhere;
   order: 2;
 }
-.session-list-footer {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--session-space);
-  padding: 12px 20px;
-  font-size: 12px;
-  color: var(--session-secondary);
-}
 .session-find-bar {
   flex-wrap: wrap;
 }
-.session-source-info {
-  text-align: right;
-  min-width: 0;
-}
-.session-source-info summary {
-  list-style: none;
-}
-.session-source-info code {
-  display: block;
-  margin-top: var(--session-space);
-  text-align: left;
-  overflow-wrap: anywhere;
-  font-size: 11px;
-}
 .session-detail {
+  height: 100%;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 .session-detail-heading {
-  padding: 20px 28px 12px;
+  padding: 16px 24px 8px;
   flex-shrink: 0;
   max-height: 40%;
   overflow-y: auto;
 }
 .session-detail-title {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--session-space);
 }
 .session-detail-title h2 {
   flex: 1;
   min-width: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.5;
   margin: 0;
@@ -250,7 +242,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.session-detail-title .button {
+.session-detail-title button {
   flex-shrink: 0;
   height: 28px;
   font-size: 12px;
@@ -261,7 +253,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-top: var(--session-space);
+  margin: 2px 0 0 40px;
   font-size: 12px;
   color: var(--session-secondary);
 }
@@ -296,7 +288,8 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--session-space);
-  padding: 0 20px 12px;
+  padding: 0 20px 6px;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 .session-event-filters,
@@ -305,7 +298,7 @@
   align-items: center;
   gap: 4px;
 }
-.session-detail-toolbar .button {
+.session-detail-toolbar button {
   font-size: 12px;
   padding: 0 8px;
   height: 32px;
@@ -313,10 +306,18 @@
   color: var(--session-secondary);
   font-weight: 400;
 }
-.session-event-filters .button.is-active {
-  background: var(--session-selected);
+.session-event-filters button.is-active {
+  position: relative;
   color: var(--foreground);
   font-weight: 500;
+}
+.session-event-filters button.is-active::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  inset-inline: 3px;
+  height: 2px;
+  background: currentColor;
 }
 .session-find-bar {
   display: flex;
@@ -335,7 +336,7 @@
   align-items: center;
   gap: var(--session-space);
 }
-.session-find-input .input {
+.session-find-input input {
   background: transparent;
   box-shadow: none;
   border: 0;
@@ -350,7 +351,7 @@
   border-radius: var(--session-radius);
   outline-offset: 4px;
 }
-.session-find-input .input:focus-visible {
+.session-find-input input:focus-visible {
   outline: none;
 }
 .session-find-matches {
@@ -361,8 +362,8 @@
   font-size: 12px;
   color: var(--session-secondary);
 }
-.session-find-matches .button,
-.session-find-input .button {
+.session-find-matches button,
+.session-find-input button {
   height: 28px;
   min-width: 24px;
   width: 24px;
@@ -384,10 +385,18 @@
 .session-turn-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin-bottom: 8px;
   color: var(--session-secondary);
   font-size: 12px;
+}
+.session-turn-heading button {
+  margin-left: auto;
+  opacity: 0;
+}
+.session-turn:hover .session-turn-heading button,
+.session-turn-heading button:focus-visible {
+  opacity: 1;
 }
 .session-message {
   margin-bottom: 24px;
@@ -444,8 +453,7 @@
   color: var(--session-secondary);
 }
 .session-tool-event summary::-webkit-details-marker,
-.session-tool-group summary::-webkit-details-marker,
-.session-source-info summary::-webkit-details-marker {
+.session-tool-group summary::-webkit-details-marker {
   display: none;
 }
 .session-tool-chevron {
@@ -493,7 +501,7 @@
   gap: 4px;
   margin-bottom: 4px;
 }
-.session-copy-actions .button {
+.session-copy-actions button {
   font-size: 12px;
   height: 28px;
   color: var(--session-secondary);
@@ -539,13 +547,10 @@
   color: var(--session-secondary);
   font-size: 14px;
 }
-.session-mobile-back.button {
+.session-mobile-back {
   display: none;
 }
 @media (max-width: 1080px) {
-  .session-workspace {
-    grid-template-columns: 268px minmax(0, 1fr);
-  }
   .session-detail-heading,
   .session-timeline {
     padding-left: 20px;
@@ -564,24 +569,16 @@
   }
 }
 @media (max-width: 760px) {
-  .session-workspace {
-    display: flex;
-    height: max(360px, calc(100dvh - 84px));
+  .session-workspace [data-panel] {
+    flex: 1 !important;
   }
-  .session-browser {
-    width: 100%;
+  .session-workspace:not(.show-detail) #session-detail,
+  .session-workspace.show-detail #session-list,
+  .session-divider,
+  .session-workspace .list-toggle {
+    display: none !important;
   }
-  .session-workspace > .session-detail {
-    display: none;
-  }
-  .session-workspace.show-detail > .session-browser {
-    display: none;
-  }
-  .session-workspace.show-detail > .session-detail {
-    display: flex;
-    width: 100%;
-  }
-  .session-mobile-back.button {
+  .session-mobile-back {
     display: flex;
     font-size: 12px;
     padding-left: 0;
@@ -596,7 +593,7 @@
   .session-detail-toolbar {
     padding: 0 8px 8px;
   }
-  .session-detail-toolbar .button {
+  .session-detail-toolbar button {
     height: 36px;
   }
   .session-find-bar {
