@@ -16,6 +16,10 @@
   font-variant-numeric: tabular-nums;
   font-size: 13px;
 }
+.insights .empty-state {
+  flex: 1;
+  min-height: 0;
+}
 .insight-filters {
   display: flex;
   align-items: center;

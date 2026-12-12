@@ -20,7 +20,7 @@ export function PagedList<T>({
   resetOn: unknown;
   selectedIndex?: number;
   empty: string;
-  children: (item: T) => ReactNode;
+  children: (item: T, index: number) => ReactNode;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(5);

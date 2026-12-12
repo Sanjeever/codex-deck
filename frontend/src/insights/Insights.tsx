@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw, ArrowUpRight, Network, ChartColumn } from 'lucide-react';
+import { RotateCcw, ArrowUpRight, Network, ChartColumn, ChevronDown } from 'lucide-react';
 import { AgentTree } from './AgentTree';
 import { PagedList } from './PagedList';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { IconButton } from '../app/IconButton';
 import { Spinner } from '../components/ui/spinner';
 import type { SessionSummary } from '../bridge/api';
 import { t } from '../i18n';
-import { ReadIssues, localDate, projectLabel } from '../sessions/SessionText';
+import { issueText, localDate, projectLabel } from '../sessions/SessionText';
 import type { useInsights } from './useInsights';
 import { defaults, dates, analyze, type Metric, type Filters } from './metrics';
 import { Daily, Heatmap, Ranking, number } from './Charts';
@@ -28,6 +29,8 @@ export function Insights({
   const [query, setQuery] = useState('');
   const [tree, setTree] = useState(false);
   const data = c.report?.sessions;
+  const issues = c.report?.issues ?? [];
+  const issueTitle = t('sessions:issues', { count: issues.length });
   const options = useMemo(() => {
     const projects = new Set<string>(),
       models = new Set<string>(),
@@ -141,9 +144,47 @@ export function Insights({
       )}
       {c.report && (
         <>
-          <ReadIssues issues={c.report.issues} safeText={safeText} />
-          {!!options.undated && (
-            <p className="text-xs mb-2">{t('insights:undated', { count: options.undated })}</p>
+          {(!!issues.length || !!options.undated) && (
+            <div className="flex h-6 items-center gap-3 text-muted-foreground">
+              {!!issues.length && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="xs">
+                      {issueTitle}
+                      <ChevronDown />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    aria-label={issueTitle}
+                    className="flex w-[min(640px,90vw)] text-xs"
+                    style={{ height: `min(65dvh, ${66 + issues.length * 44}px)` }}
+                  >
+                    <PagedList
+                      title={issueTitle}
+                      items={issues}
+                      resetOn={issues}
+                      rowHeight={44}
+                      empty={t('sessions:noResults')}
+                    >
+                      {(issue, index) => {
+                        const text = safeText(issueText(issue));
+                        return (
+                          <p
+                            key={index}
+                            className="line-clamp-2 self-center wrap-anywhere"
+                            title={text}
+                          >
+                            {text}
+                          </p>
+                        );
+                      }}
+                    </PagedList>
+                  </PopoverContent>
+                </Popover>
+              )}
+              {!!options.undated && <p>{t('insights:undated', { count: options.undated })}</p>}
+            </div>
           )}
           {!data?.length ? (
             <div className="empty-state">

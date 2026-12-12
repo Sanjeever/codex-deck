@@ -41,7 +41,6 @@
   "peak": "峰值 {{value}}",
   "longest": "请求最多的会话",
   "partial": "按已记录的响应统计",
-  "more": "查看更多",
   "previousPage": "{{title}} · 上一页",
   "nextPage": "{{title}} · 下一页"
 }

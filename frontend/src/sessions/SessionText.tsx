@@ -17,6 +17,11 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   return <>{parts}</>;
 }
 
+export function issueText(issue: SessionIssue) {
+  const location = issue.file + (issue.line ? `:${issue.line}` : '');
+  return `${location} · ${issue.message}` + ((issue.count ?? 0) > 1 ? ` × ${issue.count}` : '');
+}
+
 export function ReadIssues({
   issues,
   safeText,
@@ -35,12 +40,9 @@ export function ReadIssues({
     >
       <summary>{t('sessions:issues', { count: issues.length })}</summary>
       {open &&
-        issues.slice(0, limit).map((issue, index) => (
-          <p key={index}>
-            {safeText(`${issue.file}${issue.line ? `:${issue.line}` : ''} · ${issue.message}`)}
-            {(issue.count ?? 0) > 1 && ` × ${issue.count}`}
-          </p>
-        ))}
+        issues
+          .slice(0, limit)
+          .map((issue, index) => <p key={index}>{safeText(issueText(issue))}</p>)}
       {open && issues.length > limit && (
         <button onClick={() => setLimit(limit + 25)}>{t('sessions:nextIssues')}</button>
       )}

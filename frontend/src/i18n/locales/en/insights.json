@@ -41,7 +41,6 @@
   "peak": "Peak {{value}}",
   "longest": "Most requests",
   "partial": "Recorded responses only",
-  "more": "Show more",
   "previousPage": "{{title}} · Previous page",
   "nextPage": "{{title}} · Next page"
 }
