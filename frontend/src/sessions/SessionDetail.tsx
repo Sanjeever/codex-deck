@@ -589,14 +589,19 @@ export function SessionDetail({
             )}
             {b.filter === 'trace' && page && page.events.length ? (
               <Waterfall
-                key={page.revision}
+                key={page.revision + ':' + b.refreshVersion}
                 page={page}
                 active={active && keyboardEnabled}
                 safeText={safeText}
                 jump={(event_id) => b.jump({ event_id, text_offset: 0 })}
               />
             ) : b.filter === 'changes' && page ? (
-              <Changes key={page.revision} page={page} safeText={safeText} jump={b.jumpTurn} />
+              <Changes
+                key={page.revision + ':' + b.refreshVersion}
+                page={page}
+                safeText={safeText}
+                jump={b.jumpTurn}
+              />
             ) : (
               [...turns].map(([number, events]) => (
                 <section

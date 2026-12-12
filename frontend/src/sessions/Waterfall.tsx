@@ -34,9 +34,12 @@ export function Waterfall({
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const list = useRef<HTMLDivElement>(null);
-  const events = turn < 0 ? page.events : page.events.filter((e) => e.turn === turn);
+  const selectedTurn = page.events.some((event) => event.turn === turn) ? turn : -1;
+  const events =
+    selectedTurn < 0 ? page.events : page.events.filter((e) => e.turn === selectedTurn);
   const last = events.length - 1;
-  const current = events[index];
+  const position = Math.min(index, last);
+  const current = events[position];
   const times = events.map(extent);
   let from = Infinity,
     to = -Infinity;
@@ -56,7 +59,7 @@ export function Waterfall({
     return () => clearTimeout(timer);
   }, [playing, active, index, last, speed]);
   useEffect(() => {
-    const node = list.current?.children[index] as HTMLElement | undefined;
+    const node = list.current?.children[position] as HTMLElement | undefined;
     if (node && list.current) {
       const top = node.offsetTop;
       if (
@@ -65,7 +68,7 @@ export function Waterfall({
       )
         list.current.scrollTop = top - list.current.clientHeight / 2;
     }
-  }, [index, turn]);
+  }, [position, selectedTurn]);
   const select = (i: number) => {
     setPlaying(false);
     setIndex(i);
@@ -76,7 +79,7 @@ export function Waterfall({
         <select
           className="max-w-32"
           aria-label={t('sessions:turnList')}
-          value={turn}
+          value={selectedTurn}
           onChange={(event) => {
             select(0);
             setTurn(Number(event.target.value));
@@ -93,7 +96,7 @@ export function Waterfall({
           label={t(playing ? 'sessions:pause' : 'sessions:play')}
           disabled={!last}
           onClick={() => {
-            if (index === last) setIndex(0);
+            if (position === last) setIndex(0);
             setPlaying(!playing);
           }}
         >
@@ -103,13 +106,13 @@ export function Waterfall({
           type="range"
           className="min-w-12 flex-1 accent-foreground"
           aria-label={t('sessions:seek')}
-          value={index}
+          value={position}
           min={0}
           max={last}
           onChange={(e) => select(e.target.valueAsNumber)}
         />
         <span className="tabular-nums">
-          {index + 1} / {events.length}
+          {position + 1} / {events.length}
           {page.next_cursor ? ' +' : ''}
         </span>
         <select
@@ -141,7 +144,7 @@ export function Waterfall({
             <button
               className="trace-row hover:bg-accent"
               key={event.id}
-              aria-pressed={index === i}
+              aria-pressed={position === i}
               onClick={() => select(i)}
               title={label + ' · ' + (event.time ?? t('sessions:unknownDate'))}
             >
