@@ -44,13 +44,14 @@ pnpm build -ldflags "-X main.releaseBuild=true"
 
 ## 验证与隔离
 
-前端命令在 `frontend/package.json` 定义。常用检查如下，按实际改动选择，不要求每次全跑：
+在根目录按改动选择检查。`pnpm verify` 按日常 CI 顺序检查格式、静态分析、脚本和前后端测试，前端构建包含类型检查。`pnpm fmt` 用 Oxfmt 与 gofmt 写入格式变更。
 
 ```sh
-pnpm --dir frontend typecheck
-pnpm --dir frontend test
-pnpm --dir frontend build
-go test ./...
+pnpm fmt:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm verify
 ```
 
 Go 入口嵌入前端构建产物，干净检出首次运行根包 Go 检查前需构建前端。`-race` 仅在需要并发检查时使用，要求启用 CGO 并提供可用 C 编译器；平台标签同样适用。

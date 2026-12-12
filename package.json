@@ -13,6 +13,13 @@
     "test:scripts": "node --test scripts/*.test.mjs",
     "test:go": "node scripts/go.mjs test",
     "test": "pnpm test:scripts && pnpm test:frontend && pnpm build:frontend && pnpm test:go",
+    "lint:frontend": "node frontend/node_modules/oxlint/bin/oxlint frontend scripts",
+    "lint:go": "node scripts/go.mjs vet",
+    "lint": "pnpm lint:frontend && pnpm build:frontend && pnpm lint:go",
+    "fmt:web": "node frontend/node_modules/oxfmt/bin/oxfmt frontend scripts package.json .oxfmtrc.json .oxlintrc.json .github/workflows",
+    "fmt": "pnpm fmt:web && node scripts/go-format.mjs --write",
+    "fmt:check": "pnpm fmt:web --check && node scripts/go-format.mjs",
+    "verify": "pnpm fmt:check && pnpm lint:frontend && pnpm test && pnpm lint:go",
     "bump": "node scripts/version.mjs bump"
   }
 }
