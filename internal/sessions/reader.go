@@ -143,6 +143,7 @@ type messageIdentity struct {
 }
 
 type rolloutBuilder struct {
+	issues       map[string]int
 	d            *document
 	file         string
 	index        bool
@@ -166,7 +167,15 @@ func newRolloutBuilder(file string, index, userItems bool, search string) *rollo
 }
 
 func (b *rolloutBuilder) issue(line int, message string) {
-	b.d.issues = append(b.d.issues, Issue{File: b.file, Line: line, Message: message})
+	if b.issues == nil {
+		b.issues = make(map[string]int)
+	}
+	if i, ok := b.issues[message]; ok {
+		b.d.issues[i].Count++
+		return
+	}
+	b.issues[message] = len(b.d.issues)
+	b.d.issues = append(b.d.issues, Issue{File: b.file, Line: line, Message: message, Count: 1})
 }
 
 // Keep both user-message interpretations only until the first canonical user
@@ -213,6 +222,9 @@ func readRollout(ctx context.Context, f *os.File, file string, index bool, searc
 		return nil, msg.MissingSessionMeta.Err()
 	}
 	b.d.summary.TurnCount = len(b.d.turns)
+	if index {
+		b.d.summarizeActivity()
+	}
 	if !index {
 		b.d.turns = nil
 	}
@@ -256,11 +268,20 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 		d.summary.UpdatedAt = timestamp
 	}
 	switch r.Type {
+	case "token_usage_record":
+		var usage struct {
+			Total *int64 `json:"total_tokens"`
+		}
+		if json.Unmarshal(p["thread_token_usage"], &usage) == nil && usage.Total != nil {
+			d.summary.Tokens = usage.Total
+		}
+		return
 	case "session_meta":
 		if d.summary.ID == "" {
 			d.summary.ID = str(p, "id")
 			d.summary.Project = str(p, "cwd")
 			d.summary.Subagent = isSubagent(p["source"])
+			d.summary.CLI = str(p, "cli_version")
 			d.summary.CreatedAt = validTime(str(p, "timestamp"))
 			if len(p["history_base"]) > 0 && string(p["history_base"]) != "null" {
 				b.issue(line, msg.Inherited.Text())
@@ -275,6 +296,9 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 		return
 	}
 	if kind == "" {
+		if r.Type == "event_msg" && (str(p, "type") == "task_started" || str(p, "type") == "turn_started") {
+			b.activeTurnID = str(p, "turn_id")
+		}
 		return
 	}
 	if r.Type == "response_item" && str(p, "role") == "user" && !b.userItems {
@@ -312,6 +336,12 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 			}
 			if b.index {
 				e := &d.events[call.index]
+				if str(p, "type") == "item_completed" || str(p, "type") == "patch_apply_end" {
+					enrich(&e.Event, p)
+					if len(e.Changes) > 0 && call.sources >= 2 {
+						e.sources[1] = ref
+					}
+				}
 				if status == "unknown" {
 					status = shellResultStatus(call.name, text)
 				}
@@ -364,7 +394,9 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 	}
 	b.match(ref.offset, b.turn, name, text)
 	if b.index {
-		d.events = append(d.events, indexedEvent{Event: Event{ID: id, Turn: b.turn, Kind: kind, Time: timestamp, Name: name, Status: status}, sources: []sourceRef{ref}})
+		event := Event{ID: id, Turn: b.turn, Kind: kind, Time: timestamp, Name: name, Status: status}
+		enrich(&event, p)
+		d.events = append(d.events, indexedEvent{Event: event, sources: []sourceRef{ref}})
 	}
 }
 
@@ -423,11 +455,23 @@ func normalize(r record) (kind, name, text, callID, status string, output bool) 
 func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text, callID, status string, output bool) {
 	typ := str(p, "type")
 	status = "unknown"
+	switch r.Type {
+	case "world_state", "token_usage_record", "inter_agent_communication_metadata":
+		return
+	}
 	if r.Type == "compacted" {
 		return "notice", msg.Compaction.Text(), str(p, "message"), "", "", false
 	}
 	if r.Type == "response_item" {
 		switch typ {
+		case "additional_tools", "configuration_update":
+			return
+		case "agent_message":
+			return "notice", "agent_message", contentText(p["content"]), "", "", false
+		case "web_search_call", "image_generation_call", "tool_search_call":
+			return "tool", typ, toolDescription(p), str(p, "call_id"), recordedStatus(p), false
+		case "tool_search_output":
+			return "tool", typ, string(p["tools"]), str(p, "call_id"), recordedStatus(p), true
 		case "message":
 			role := str(p, "role")
 			if role != "user" && role != "assistant" {
@@ -458,6 +502,12 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 	}
 	if r.Type == "event_msg" {
 		switch typ {
+		case "thread_settings_applied":
+			return
+		case "thread_rolled_back", "thread_goal_updated", "sub_agent_activity":
+			return "notice", typ, string(r.Payload), "", "", false
+		case "web_search_end", "image_generation_end":
+			return "tool", typ, toolDescription(p), str(p, "call_id"), recordedStatus(p), false
 		case "user_message":
 			return "user", "", str(p, "message"), "", "", false
 		case "agent_message":
@@ -482,7 +532,7 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 					status = "error"
 				}
 			}
-			return "tool", "apply_patch", str(p, "stdout") + str(p, "stderr"), str(p, "call_id"), status, true
+			return "tool", "apply_patch", changeText(p), str(p, "call_id"), status, true
 		case "mcp_tool_call_end":
 			result := object(p["result"])
 			return "tool", msg.MCPResult.Text(), string(p["result"]), str(p, "call_id"), resultStatus(string(result["Ok"])), true
@@ -491,20 +541,44 @@ func normalizePayload(r record, p map[string]json.RawMessage) (kind, name, text,
 			name = str(item, "type")
 			callID = str(item, "id")
 			switch name {
+			case "Reasoning":
+				var summaries []string
+				if json.Unmarshal(item["summary_text"], &summaries) != nil || len(summaries) == 0 {
+					return
+				}
+				return "notice", msg.ReasoningSummary.Text(), strings.Join(summaries, "\n"), "", "", false
+			case "ContextCompaction":
+				return "notice", msg.Compaction.Text(), msg.CompactionMarker.Text(), "", "", false
+			case "FileChange":
+				return "tool", "apply_patch", changeText(item), callID, recordedStatus(item), false
+			case "ImageView":
+				return "tool", "ImageView", str(item, "path"), callID, recordedStatus(item), false
+			case "McpToolCall", "DynamicToolCall", "CollabAgentToolCall":
+				return "tool", strings.TrimPrefix(str(item, "server")+"."+str(item, "tool"), "."), toolDescription(item), callID, recordedStatus(item), false
+			case "Extension":
+				switch str(item, "kind") {
+				case "web.search", "image_gen.generation", "clock.sleep":
+					return "tool", str(item, "kind"), toolDescription(item), callID, recordedStatus(item), false
+				default:
+					return "unknown", "Extension/" + str(item, "kind"), "", "", "unknown", false
+				}
+			case "ImageGeneration", "WebSearch", "SubAgentActivity", "EnteredReviewMode", "ExitedReviewMode":
+				return "notice", name, toolDescription(item), "", recordedStatus(item), false
 			case "UserMessage":
 				return "user", "", contentText(item["content"]), "", "", false
 			case "AgentMessage":
 				return "assistant", "", contentText(item["content"]), "", "", false
 			case "CommandExecution":
-				return "tool", msg.Command.Text(), contentText(item["command"]) + "\n\n" + str(item, "aggregated_output"), callID, exitStatus(item["exit_code"]), false
+				return "tool", msg.Command.Text(), commandText(item["command"]) + "\n\n" + str(item, "aggregated_output"), callID, recordedStatus(item), false
 			case "FunctionCallOutput":
 				return "tool", str(item, "name"), contentText(item["output"]), callID, resultStatus(contentText(item["output"])), true
 			case "Plan":
 				return "notice", msg.Plan.Text(), string(p["item"]), "", "", false
 			}
+			return "unknown", "item_completed/" + name, "", "", "unknown", false
 		}
 	}
-	return "unknown", r.Type + "/" + typ, string(r.Payload), "", "unknown", false
+	return "unknown", strings.TrimSuffix(r.Type+"/"+typ, "/"), "", "", "unknown", false
 }
 
 func exitStatus(raw json.RawMessage) string {
@@ -561,6 +635,9 @@ func shellResultStatus(name, text string) string {
 }
 
 func eventText(f *os.File, e indexedEvent) (string, error) {
+	return readEventText(f, e, "")
+}
+func readEventText(f *os.File, e indexedEvent, path string) (string, error) {
 	parts := make([]string, 0, len(e.sources))
 	for _, ref := range e.sources {
 		data := make([]byte, ref.size)
@@ -571,8 +648,21 @@ func eventText(f *os.File, e indexedEvent) (string, error) {
 		if err := json.Unmarshal(data, &r); err != nil {
 			return "", msg.RecordChanged.Err()
 		}
+		if path != "" {
+			p := object(r.Payload)
+			if str(p, "type") == "item_completed" {
+				p = object(p["item"])
+			}
+			if raw := object(p["changes"])[path]; raw != nil {
+				return patchText(raw), nil
+			}
+			continue
+		}
 		_, _, text, _, _, _ := normalize(r)
 		parts = append(parts, text)
+	}
+	if path != "" {
+		return "", msg.EventMissing.Err()
 	}
 	return strings.Join(parts, "\n\n"), nil
 }

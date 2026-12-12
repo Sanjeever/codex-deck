@@ -2,12 +2,17 @@
 package sessions
 
 type Issue struct {
+	Count   int    `json:"count,omitempty"`
 	File    string `json:"file"`
 	Line    int    `json:"line,omitempty"`
 	Message string `json:"message"`
 }
 
 type Summary struct {
+	CLI             string   `json:"cli,omitempty"`
+	Tokens          *int64   `json:"tokens,omitempty"`
+	Compactions     int      `json:"compactions,omitempty"`
+	Failures        int      `json:"failures,omitempty"`
 	CodexID         string   `json:"codex_id,omitempty"`
 	Subagent        bool     `json:"subagent,omitempty"`
 	ID              string   `json:"id"`
@@ -25,19 +30,28 @@ type Summary struct {
 }
 
 type Event struct {
-	ID         string `json:"id"`
-	Turn       int    `json:"turn"`
-	Kind       string `json:"kind"`
-	Time       string `json:"time,omitempty"`
-	Name       string `json:"name,omitempty"`
-	Status     string `json:"status,omitempty"`
-	Text       string `json:"text"`
-	TextCursor int    `json:"text_cursor"`
+	Phase      string   `json:"phase,omitempty"`
+	Action     string   `json:"action,omitempty"`
+	DurationMS *int64   `json:"duration_ms,omitempty"`
+	ExitCode   *int     `json:"exit_code,omitempty"`
+	Changes    []Change `json:"changes,omitempty"`
+	Deferred   bool     `json:"deferred,omitempty"`
+	ID         string   `json:"id"`
+	Turn       int      `json:"turn"`
+	Kind       string   `json:"kind"`
+	Time       string   `json:"time,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	Status     string   `json:"status,omitempty"`
+	Text       string   `json:"text"`
+	TextCursor int      `json:"text_cursor"`
 }
 
 type Turn struct {
-	Number  int    `json:"number"`
-	EventID string `json:"event_id"`
+	Activities int    `json:"activities,omitempty"`
+	Failed     int    `json:"failed,omitempty"`
+	Final      bool   `json:"final,omitempty"`
+	Number     int    `json:"number"`
+	EventID    string `json:"event_id"`
 }
 
 type ListQuery struct {
@@ -65,6 +79,8 @@ type ListPage struct {
 }
 
 type ReadQuery struct {
+	Lazy      bool   `json:"lazy,omitempty"`
+	Turn      int    `json:"turn,omitempty"`
 	RequestID uint64 `json:"request_id,omitempty"`
 	ID        string `json:"id"`
 	Cursor    string `json:"cursor"`
@@ -102,10 +118,11 @@ type MatchPage struct {
 }
 
 type TextQuery struct {
-	ID       string `json:"id"`
-	EventID  string `json:"event_id"`
-	Revision string `json:"revision"`
-	Offset   int    `json:"offset"`
+	ChangePath string `json:"change_path,omitempty"`
+	ID         string `json:"id"`
+	EventID    string `json:"event_id"`
+	Revision   string `json:"revision"`
+	Offset     int    `json:"offset"`
 }
 
 type TextPage struct {

@@ -551,6 +551,10 @@ func filtered(event Event, filter string) bool {
 		return event.Kind == "user" || event.Kind == "assistant"
 	case "error":
 		return event.Status == "error"
+	case "changes":
+		return len(event.Changes) > 0
+	case "process":
+		return event.Kind != "user" && (event.Kind != "assistant" || event.Phase == "commentary")
 	default:
 		return true
 	}
@@ -560,7 +564,7 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 	ctx, done := s.beginRequest("detail", query.RequestID)
 	defer done()
 	page := ReadPage{Events: []Event{}, Turns: []Turn{}, Issues: []Issue{}}
-	if query.Filter != "" && query.Filter != "all" && query.Filter != "chat" && query.Filter != "error" {
+	if query.Filter != "" && query.Filter != "all" && query.Filter != "chat" && query.Filter != "error" && query.Filter != "changes" && query.Filter != "process" {
 		return page, msg.UnknownFilter.Err()
 	}
 	e, f, err := s.session(ctx, query.ID, true)
@@ -574,11 +578,23 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 	page.Issues = e.issues
 	indices := []int{}
 	for i, event := range e.doc.events {
+		if query.Turn > 0 && event.Turn != query.Turn {
+			continue
+		}
+		if query.Filter == "chat" && query.Lazy {
+			if event.Turn > 0 && event.Turn <= len(page.Turns) && page.Turns[event.Turn-1].Final && event.Phase == "commentary" {
+				continue
+			}
+			if event.Action == "turn_aborted" {
+				indices = append(indices, i)
+				continue
+			}
+		}
 		if filtered(event.Event, query.Filter) {
 			indices = append(indices, i)
 		}
 	}
-	pageKey := key(query.ID, e.revision, query.Filter)
+	pageKey := key(query.ID, e.revision, query.Filter, strconv.Itoa(query.Turn), strconv.FormatBool(query.Lazy))
 	start, err := parseCursor(query.Cursor, pageKey, len(indices))
 	if err != nil {
 		return page, err
@@ -602,6 +618,11 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 			return page, err
 		}
 		event := e.doc.events[index]
+		if query.Lazy && event.Kind != "user" && event.Kind != "assistant" && event.ID != query.EventID && event.Action != "turn_aborted" {
+			event.Deferred = true
+			page.Events = append(page.Events, event.Event)
+			continue
+		}
 		text, err := eventText(f, event)
 		if err != nil {
 			return page, err
@@ -694,7 +715,7 @@ func (s *Service) ReadText(query TextQuery) (TextPage, error) {
 	}
 	for _, event := range e.doc.events {
 		if event.ID == query.EventID {
-			text, err := eventText(f, event)
+			text, err := readEventText(f, event, query.ChangePath)
 			if err != nil {
 				return TextPage{}, err
 			}
