@@ -1,4 +1,6 @@
 {
+  "withinCutoff": "{{time}}，在所选时间内",
+  "beyondCutoff": "{{time}}，晚于所选时间",
   "timeline": "额度恢复时间轴",
   "cutoff": "突出显示 {{time}} 前计划恢复的账号",
   "now": "现在",

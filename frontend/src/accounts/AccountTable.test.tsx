@@ -50,10 +50,8 @@ it('时间轴按恢复时刻排序，保留隐私、过期和未知状态', () =
   expect(screen.queryByText(accounts[0].email)).toBeNull();
   expect(rows[2].querySelector('time')).toBeNull();
   fireEvent.change(screen.getByRole('slider'), { target: { value: 50 } });
-  expect(
-    screen.getByRole('slider').getAttribute('aria-valuenow') ??
-      (screen.getByRole('slider') as HTMLInputElement).value,
-  ).toBe('50');
+  expect(rows[0].querySelector('time')?.getAttribute('aria-label')).toContain('在所选时间内');
+  expect(rows[1].querySelector('time')?.getAttribute('aria-label')).toContain('晚于所选时间');
   fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
   expect(screen.queryAllByRole('meter')).toHaveLength(0);
 });

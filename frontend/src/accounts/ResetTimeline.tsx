@@ -62,7 +62,11 @@ export function ResetTrack({ account, view }: { account: Account; view: ResetVie
   if (position > 100)
     return <span className="text-xs text-muted-foreground">{t('accounts:later', { time })}</span>;
   return (
-    <div className="reset-track" title={dateTime(new Date(at).toISOString())}>
+    <div
+      className="reset-track"
+      title={dateTime(new Date(at).toISOString())}
+      style={{ backgroundSize: (view.period === 'weekly' ? 100 / 7 : 20) + '% 100%' }}
+    >
       <div
         className="absolute top-0 bottom-0 border-l border-dashed border-muted-foreground"
         style={{ left: view.cutoff + '%' }}
@@ -76,6 +80,11 @@ export function ResetTrack({ account, view }: { account: Account; view: ResetVie
           style={{ left: position + '%' }}
         />
         <time
+          dateTime={new Date(at).toISOString()}
+          aria-label={t(
+            position <= view.cutoff ? 'accounts:withinCutoff' : 'accounts:beyondCutoff',
+            { time },
+          )}
           className="absolute bottom-0 text-xs whitespace-nowrap tabular-nums"
           style={position > 50 ? { right: 100 - position + '%' } : { left: position + '%' }}
         >

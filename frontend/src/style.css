@@ -474,13 +474,19 @@ body {
 .usage-stale .quota {
   opacity: 0.6;
 }
-.table-scroll .reset-table th:nth-child(2) { width: 16%; }
-.table-scroll .reset-table th:nth-child(3) { width: auto; }
-.table-scroll .reset-table td { vertical-align: middle; }
+.table-scroll .reset-table th:nth-child(2) {
+  width: 16%;
+}
+.table-scroll .reset-table th:nth-child(3) {
+  width: auto;
+}
+.table-scroll .reset-table td {
+  vertical-align: middle;
+}
 .reset-track {
   position: relative;
   height: 42px;
-  background: repeating-linear-gradient(to right,var(--border) 0 1px,transparent 1px 20%);
+  background: linear-gradient(to right, var(--border) 0 1px, transparent 1px);
   border-right: 1px solid var(--border);
 }
 @media (max-width: 760px) {

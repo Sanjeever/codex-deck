@@ -1,4 +1,6 @@
 {
+  "withinCutoff": "{{time}}, by the selected time",
+  "beyondCutoff": "{{time}}, after the selected time",
   "timeline": "Reset timeline",
   "cutoff": "Show scheduled resets through {{time}}",
   "now": "Now",
