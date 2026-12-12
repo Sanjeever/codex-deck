@@ -196,4 +196,8 @@ func (o OAuth) exchange(ctx context.Context, body []byte, contentType string, ol
 // AuthenticationError 表示需要重新登录，网络故障不属于此类。
 type AuthenticationError struct{ Message string }
 
-func (e *AuthenticationError) Error() string { return e.Message }
+func displayAuthError(text string) string {
+	return msg.LocalizeSaved(text, msg.ExpiredRefresh, msg.ReusedRefresh, msg.InvalidRefresh, msg.RefreshIdentity, msg.RefreshUnauthorized)
+}
+
+func (e *AuthenticationError) Error() string { return displayAuthError(e.Message) }

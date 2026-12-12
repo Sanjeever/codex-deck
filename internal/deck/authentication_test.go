@@ -8,7 +8,24 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"codex-deck/internal/message"
 )
+
+func TestSavedAuthenticationMessageFollowsLanguage(t *testing.T) {
+	defer message.SetLanguage(message.Language())
+	s := testService(t)
+	account := testAccount(t)
+	account.AuthError = "刷新令牌已过期，请重新登录"
+	addTestAccount(t, s, account)
+	message.SetLanguage("en")
+	if got := s.GetState().Accounts[0].AuthError; got != "Refresh token expired. Sign in again." {
+		t.Fatal(got)
+	}
+	if s.store.Snapshot().Accounts[0].AuthError != account.AuthError || displayAuthError("服务端原文") != "服务端原文" {
+		t.Fatal("改变了已存状态或外部错误原文")
+	}
+}
 
 func TestPermanentAuthenticationFailurePausesUntilNewLogin(t *testing.T) {
 	s := testService(t)

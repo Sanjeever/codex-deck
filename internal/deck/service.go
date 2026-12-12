@@ -224,7 +224,12 @@ func (s *Service) state() State {
 		if a.Usage != nil && a.Usage.Plan != "" {
 			plan = a.Usage.Plan
 		}
-		state.Accounts = append(state.Accounts, AccountView{ID: a.ID, AccountID: a.AccountID, Email: a.Email, Alias: a.Alias, Plan: plan, AuthError: a.AuthError, Current: mode == "file" && identityMatches(a, current), Usage: a.Usage, Credits: a.Credits, UsageError: s.usageErrors[a.ID], CreditsError: s.creditErrors[a.ID], PendingReset: a.PendingReset})
+		state.Accounts = append(state.Accounts, AccountView{
+			ID: a.ID, AccountID: a.AccountID, Email: a.Email, Alias: a.Alias, Plan: plan,
+			AuthError: displayAuthError(a.AuthError), Current: mode == "file" && identityMatches(a, current),
+			Usage: a.Usage, Credits: a.Credits, PendingReset: a.PendingReset,
+			UsageError: displayAuthError(s.usageErrors[a.ID]), CreditsError: displayAuthError(s.creditErrors[a.ID]),
+		})
 	}
 	return state
 }

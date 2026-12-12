@@ -25,6 +25,19 @@ func catalog(data []byte) map[Key]string {
 
 var catalogs = map[string]map[Key]string{"en": catalog(englishJSON), "zh-CN": catalog(chineseJSON)}
 
+// 旧状态文件保存完整提示，匹配范围限定为应用写入的固定消息。
+func LocalizeSaved(text string, keys ...Key) string {
+	if text == "" {
+		return ""
+	}
+	for _, key := range keys {
+		if text == catalogs["zh-CN"][key] || text == catalogs["en"][key] {
+			return key.Text()
+		}
+	}
+	return text
+}
+
 func (k Key) Text(args ...any) string {
 	text, ok := catalogs[Language()][k]
 	if !ok {

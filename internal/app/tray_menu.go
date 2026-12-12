@@ -101,7 +101,7 @@ func trayMenu(state deck.State, now time.Time, paused bool, busy, message string
 		menu.RefreshEnabled = false
 	}
 	if message != "" {
-		menu.Status = private(message)
+		menu.Status = private(msg.LocalizeSaved(message, msg.RestartCLI, msg.RestartDaemon, msg.ConfirmInWindow))
 	}
 	if busy != "" {
 		menu.Status = busy
