@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"codex-deck/internal/deck"
+	"codex-deck/internal/message"
 )
 
 type ConfigurationSaveResult struct {
@@ -35,5 +36,7 @@ func (a *App) SaveConfiguration(config deck.Configuration) (ConfigurationSaveRes
 		}
 		return result, nil
 	}
+	message.SetLanguage(config.Language)
+	a.invalidateTray()
 	return ConfigurationSaveResult{Configuration: &config}, nil
 }

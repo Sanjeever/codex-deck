@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"codex-deck/internal/deck"
+	"codex-deck/internal/message"
 	"codex-deck/internal/network"
 	"codex-deck/internal/sessions"
 	"codex-deck/internal/update"
@@ -62,6 +63,7 @@ func (a *App) startup(ctx context.Context) {
 	a.sessions = sessions.NewService(ctx, cliHome)
 	a.service, a.err = deck.NewService(ctx, filepath.Join(home, ".codex-deck.json"), cliHome)
 	if a.err == nil {
+		message.SetLanguage(a.service.GetState().Language)
 		a.service.SetNotifier(a.notifyLowQuota)
 		a.updater = update.New(a.build.Version, func() { runtime.EventsEmit(ctx, "deck:state", a.viewState(a.service.GetState())) })
 		a.updater.Client.Transport = a.service.HTTP
@@ -125,6 +127,7 @@ func (a *App) RefreshAll() (AppState, error) {
 }
 
 type AppState struct {
+	Language string `json:"language"`
 	// 显式声明展示字段，避免 Wails 跳过匿名嵌入中的嵌套类型。
 	Network        network.Config     `json:"network"`
 	DesktopError   string             `json:"desktop_error"`
@@ -137,12 +140,15 @@ type AppState struct {
 	NextRefreshAt  *time.Time         `json:"next_refresh_at" ts_type:"string | null"`
 	AutoRefreshing bool               `json:"auto_refreshing"`
 	TrayBusy       string             `json:"tray_busy"`
+	Locale         string             `json:"locale"`
 	BuildInfo      BuildInfo          `json:"build_info"`
 	Update         update.State       `json:"update"`
 }
 
 func (a *App) viewState(state deck.State) AppState {
 	result := AppState{
+		Language:       state.Language,
+		Locale:         message.Language(),
 		Network:        state.Network,
 		DesktopError:   state.DesktopError,
 		Preferences:    state.Preferences,

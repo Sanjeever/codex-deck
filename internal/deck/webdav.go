@@ -61,6 +61,7 @@ func parseBackupData(body []byte) (Data, error) {
 		return Data{}, err
 	}
 	delete(fields, "network")
+	delete(fields, "language")
 	body, err := json.Marshal(fields)
 	if err != nil {
 		return Data{}, err

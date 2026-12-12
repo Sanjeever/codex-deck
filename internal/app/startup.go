@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"codex-deck/internal/autostart"
+	"codex-deck/internal/message"
 	"codex-deck/internal/update"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -20,6 +21,7 @@ type BuildInfo struct {
 }
 
 func Run(assets fs.FS, icons fs.ReadFileFS, build BuildInfo) error {
+	message.SetLanguage("auto")
 	if len(os.Args) > 1 && os.Args[1] == "--apply-update" {
 		return update.Apply(os.Args[2:])
 	}

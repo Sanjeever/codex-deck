@@ -78,6 +78,7 @@ func writeSnapshot(ctx context.Context, d Data) (BackupFile, error) {
 	at := time.Now().UTC()
 	name := snapshotName(at, hostname)
 	d.Network = nil
+	d.Language = ""
 	// 快照来源描述当前上传设备，不继承恢复文件中的来源信息。
 	body, err := json.MarshalIndent(backupSnapshot{Data: d, Metadata: BackupMetadata{CreatedAt: at, Hostname: hostname}}, "", "  ")
 	if err != nil {

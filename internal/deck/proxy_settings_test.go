@@ -111,6 +111,9 @@ func TestAllServiceRequestsShareProxy(t *testing.T) {
 
 func TestNetworkExcludedFromBackupAndRetainedOnRestore(t *testing.T) {
 	s := testService(t)
+	if _, err := s.SaveConfiguration(Configuration{Language: "en"}); err != nil {
+		t.Fatal(err)
+	}
 	cliProxy, err := s.SaveCLIProxy(CLIProxyChange{URL: "http://localhost:7897"})
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +147,9 @@ func TestNetworkExcludedFromBackupAndRetainedOnRestore(t *testing.T) {
 	if _, err := writeSnapshot(network.WithRouter(context.Background(), s.HTTP), local); err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(string(saved), `"language"`) {
+		t.Fatal("备份包含本机语言")
+	}
 	if strings.Contains(string(saved), `"network"`) || strings.Contains(string(saved), "remote-secret") {
 		t.Fatal("备份包含设备代理")
 	}
@@ -158,6 +164,9 @@ func TestNetworkExcludedFromBackupAndRetainedOnRestore(t *testing.T) {
 	}
 	if err := s.Restore(preview.ID); err != nil {
 		t.Fatal(err)
+	}
+	if s.GetState().Language != "en" {
+		t.Fatal("恢复覆盖本机语言")
 	}
 	if s.GetState().Network != config || *s.store.Snapshot().Network != config {
 		t.Fatal("恢复覆盖本机代理")

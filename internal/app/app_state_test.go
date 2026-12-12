@@ -43,9 +43,10 @@ func TestAppStatePreservesJSONContract(t *testing.T) {
 			want, err := json.Marshal(struct {
 				deck.State
 				TrayBusy  string       `json:"tray_busy"`
+				Locale    string       `json:"locale"`
 				BuildInfo BuildInfo    `json:"build_info"`
 				Update    update.State `json:"update"`
-			}{test.state, "", app.build, update.State{Error: "更新失败"}})
+			}{test.state, "", "zh-CN", app.build, update.State{Error: "更新失败"}})
 			if err != nil {
 				t.Fatal(err)
 			}

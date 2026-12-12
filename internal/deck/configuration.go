@@ -1,6 +1,7 @@
 package deck
 
 import (
+	"fmt"
 	"strings"
 
 	"codex-deck/internal/network"
@@ -13,6 +14,7 @@ type ConfigurationPreferences struct {
 }
 
 type Configuration struct {
+	Language    string                   `json:"language"`
 	Network     network.Config           `json:"network"`
 	Settings    Settings                 `json:"settings"`
 	Preferences ConfigurationPreferences `json:"preferences"`
@@ -26,7 +28,18 @@ type ConfigurationError struct {
 func (e *ConfigurationError) Error() string { return e.Err.Error() }
 func (e *ConfigurationError) Unwrap() error { return e.Err }
 
+func validateLanguage(value string) error {
+	switch value {
+	case "", "auto", "zh-CN", "en":
+		return nil
+	}
+	return fmt.Errorf("不支持的界面语言")
+}
+
 func ValidateConfiguration(config Configuration) (Configuration, error) {
+	if err := validateLanguage(config.Language); err != nil {
+		return config, &ConfigurationError{Section: "general", Err: err}
+	}
 	var err error
 	config.Network, err = network.Normalize(config.Network)
 	if err != nil {
@@ -64,6 +77,7 @@ func (s *Service) SaveConfiguration(config Configuration) (Configuration, error)
 	backupChanged := previous.Settings != config.Settings
 	preferencesChanged := previous.Preferences.LowQuotaNotify != config.Preferences.LowQuotaNotify || previous.Preferences.LowQuotaThreshold != config.Preferences.LowQuotaThreshold || previous.Preferences.DisableUpdateCheck != config.Preferences.DisableUpdateCheck
 	if err := s.store.Update(func(d *Data) error {
+		d.Language = config.Language
 		d.Network = &config.Network
 		d.Settings = config.Settings
 		d.Preferences.LowQuotaNotify = config.Preferences.LowQuotaNotify

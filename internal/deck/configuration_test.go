@@ -24,6 +24,7 @@ func TestConfigurationSavePersistsTogetherAndPreservesOtherState(t *testing.T) {
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	defer proxy.Close()
 	config := Configuration{
+		Language:    "en",
 		Network:     network.Config{Mode: "custom", URL: " " + proxy.URL + " "},
 		Settings:    Settings{WebDAVUsername: "backup-user", WebDAVPassword: "backup-password"},
 		Preferences: ConfigurationPreferences{LowQuotaNotify: true, LowQuotaThreshold: 20, DisableUpdateCheck: true},
@@ -40,7 +41,7 @@ func TestConfigurationSavePersistsTogetherAndPreservesOtherState(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := store.Snapshot()
-	if *d.Network != saved.Network || d.Settings != config.Settings || !d.Preferences.LowQuotaNotify || d.Preferences.LowQuotaThreshold != 20 || !d.Preferences.DisableUpdateCheck {
+	if d.Language != "en" || *d.Network != saved.Network || d.Settings != config.Settings || !d.Preferences.LowQuotaNotify || d.Preferences.LowQuotaThreshold != 20 || !d.Preferences.DisableUpdateCheck {
 		t.Fatal("设置未一起保存")
 	}
 	if !d.Preferences.Privacy || d.Preferences.Sort != "quota" || !reflect.DeepEqual(d.Accounts, before.Accounts) {
@@ -72,6 +73,7 @@ func TestConfigurationFailureDoesNotPartiallySaveOrChangeRoute(t *testing.T) {
 		{"network", "network", func(c *Configuration) { c.Network = network.Config{Mode: "custom", URL: "socks5://localhost:12345"} }},
 		{"backup", "backup", func(c *Configuration) { c.Settings.WebDAVURL = "not-a-url" }},
 		{"notification", "general", func(c *Configuration) { c.Preferences.LowQuotaThreshold = 100 }},
+		{"language", "general", func(c *Configuration) { c.Language = "fr" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invalid := config

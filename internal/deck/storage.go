@@ -54,6 +54,9 @@ func parseData(b []byte) (Data, error) {
 	if d.Version != Version || d.Accounts == nil {
 		return d, fmt.Errorf("不支持的配置格式或版本")
 	}
+	if err := validateLanguage(d.Language); err != nil {
+		return d, err
+	}
 	if d.Network != nil {
 		if _, err := network.Normalize(*d.Network); err != nil {
 			return d, err
