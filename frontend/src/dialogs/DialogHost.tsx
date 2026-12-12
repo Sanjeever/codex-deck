@@ -1,30 +1,38 @@
-import type {ReactNode} from 'react';
-import {Modal} from '@heroui/react';
-import type {Account, AuthImportPreview, BackupFile, ResetRequest, RestorePreview, SessionSummary, State} from '../bridge/api';
-import {privateText} from '../accounts/accounts';
-import type {RunOperation} from '../app/useDeckController';
-import {AccountDialogs} from './AccountDialogs';
-import {BackupDialogs} from './BackupDialogs';
-import {CreditDialogs} from './CreditDialogs';
-import {SettingsDialog} from './SettingsDialog';
-import type {SettingsTab} from './useSettingsDraft';
-import {UpdateDialog} from './UpdateDialog';
-import {ResumeSessionDialog} from './ResumeSessionDialog';
+import type { ReactNode } from 'react';
+import { Modal } from '@heroui/react';
+import type {
+  Account,
+  AuthImportPreview,
+  BackupFile,
+  ResetRequest,
+  RestorePreview,
+  SessionSummary,
+  State,
+} from '../bridge/api';
+import { privateText } from '../accounts/accounts';
+import type { RunOperation } from '../app/useDeckController';
+import { AccountDialogs } from './AccountDialogs';
+import { BackupDialogs } from './BackupDialogs';
+import { CreditDialogs } from './CreditDialogs';
+import { SettingsDialog } from './SettingsDialog';
+import type { SettingsTab } from './useSettingsDraft';
+import { UpdateDialog } from './UpdateDialog';
+import { ResumeSessionDialog } from './ResumeSessionDialog';
 
 export type Dialog =
-  | {kind: 'resume'; session: SessionSummary}
-  | {kind: 'settings'; tab?: SettingsTab}
-  | {kind: 'update'}
-  | {kind: 'backups'; files: BackupFile[]}
-  | {kind: 'login'; id: string}
-  | {kind: 'import'; preview: AuthImportPreview}
-  | {kind: 'export'; account: Account}
-  | {kind: 'alias'; account: Account}
-  | {kind: 'delete'; account: Account}
-  | {kind: 'switch'; account: Account}
-  | {kind: 'credits'; account: Account}
-  | {kind: 'consume'; account: Account; request: ResetRequest}
-  | {kind: 'restore'; preview: RestorePreview; files: BackupFile[]};
+  | { kind: 'resume'; session: SessionSummary }
+  | { kind: 'settings'; tab?: SettingsTab }
+  | { kind: 'update' }
+  | { kind: 'backups'; files: BackupFile[] }
+  | { kind: 'login'; id: string }
+  | { kind: 'import'; preview: AuthImportPreview }
+  | { kind: 'export'; account: Account }
+  | { kind: 'alias'; account: Account }
+  | { kind: 'delete'; account: Account }
+  | { kind: 'switch'; account: Account }
+  | { kind: 'credits'; account: Account }
+  | { kind: 'consume'; account: Account; request: ResetRequest }
+  | { kind: 'restore'; preview: RestorePreview; files: BackupFile[] };
 
 export interface DialogProps {
   state: State;
@@ -39,25 +47,66 @@ interface DialogHostProps extends DialogProps {
   prepareCredit: (account: Account, creditID?: string) => void;
 }
 
-export function DialogHost({dialog, prepareCredit, ...props}: DialogHostProps) {
+export function DialogHost({ dialog, prepareCredit, ...props }: DialogHostProps) {
   let content: ReactNode = null;
   switch (dialog?.kind) {
-    case 'resume': content = <ResumeSessionDialog {...props} session={dialog.session} />; break;
+    case 'resume':
+      content = <ResumeSessionDialog {...props} session={dialog.session} />;
+      break;
     case 'settings':
-      return <SettingsDialog {...props} initialTab={dialog.tab} safeText={value => privateText(value, props.state.preferences.privacy, props.state.accounts)} onBackups={files => props.setDialog({kind: 'backups', files})} onUpdate={() => props.setDialog({kind: 'update'})} />;
-    case 'update': content = <UpdateDialog {...props} />; break;
-    case 'login': case 'alias': case 'delete': case 'switch': case 'import': case 'export':
+      return (
+        <SettingsDialog
+          {...props}
+          initialTab={dialog.tab}
+          safeText={(value) =>
+            privateText(value, props.state.preferences.privacy, props.state.accounts)
+          }
+          onBackups={(files) => props.setDialog({ kind: 'backups', files })}
+          onUpdate={() => props.setDialog({ kind: 'update' })}
+        />
+      );
+    case 'update':
+      content = <UpdateDialog {...props} />;
+      break;
+    case 'login':
+    case 'alias':
+    case 'delete':
+    case 'switch':
+    case 'import':
+    case 'export':
       content = <AccountDialogs {...props} dialog={dialog} />;
       break;
-    case 'backups': case 'restore':
+    case 'backups':
+    case 'restore':
       content = <BackupDialogs {...props} dialog={dialog} />;
       break;
-    case 'consume': case 'credits':
+    case 'consume':
+    case 'credits':
       content = <CreditDialogs {...props} dialog={dialog} prepareCredit={prepareCredit} />;
       break;
   }
   const installing = dialog?.kind === 'update' && !!props.state.update.phase;
-  return <Modal.Backdrop isOpen={!!dialog} onOpenChange={open => {if (!open) void props.onClose()}} isDismissable={!props.busy && !installing} isKeyboardDismissDisabled={installing || (!!props.busy && dialog?.kind !== 'login')}>
-    <Modal.Container size={dialog?.kind === 'resume' ? 'md' : dialog?.kind === 'credits' || dialog?.kind === 'backups' ? 'lg' : 'sm'} placement="center">{content}</Modal.Container>
-  </Modal.Backdrop>;
+  return (
+    <Modal.Backdrop
+      isOpen={!!dialog}
+      onOpenChange={(open) => {
+        if (!open) void props.onClose();
+      }}
+      isDismissable={!props.busy && !installing}
+      isKeyboardDismissDisabled={installing || (!!props.busy && dialog?.kind !== 'login')}
+    >
+      <Modal.Container
+        size={
+          dialog?.kind === 'resume'
+            ? 'md'
+            : dialog?.kind === 'credits' || dialog?.kind === 'backups'
+              ? 'lg'
+              : 'sm'
+        }
+        placement="center"
+      >
+        {content}
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
 }

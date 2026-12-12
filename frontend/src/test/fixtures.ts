@@ -1,17 +1,26 @@
-import type {Account, State} from '../bridge/api';
+import type { Account, State } from '../bridge/api';
 
 export function createState(overrides: Partial<State> = {}): State {
   return {
-    network: {mode: 'environment', url: '', username: '', password: ''},
-    build_info: {version: '1.0.0', commit: '', development: true},
-    update: {phase: '', error: '', version: '', notes: '', url: '', checked_at: null, downloaded: 0, total: 0},
+    network: { mode: 'environment', url: '', username: '', password: '' },
+    build_info: { version: '1.0.0', commit: '', development: true },
+    update: {
+      phase: '',
+      error: '',
+      version: '',
+      notes: '',
+      url: '',
+      checked_at: null,
+      downloaded: 0,
+      total: 0,
+    },
     desktop_error: '',
-    preferences: {privacy: false, sort: '', low_quota_notify: false, low_quota_threshold: 10},
+    preferences: { privacy: false, sort: '', low_quota_notify: false, low_quota_threshold: 10 },
     accounts: [],
-    settings: {webdav_url: '', webdav_username: '', webdav_password: ''},
+    settings: { webdav_url: '', webdav_username: '', webdav_password: '' },
     cli_store: 'file',
     cli_error: '',
-    backup: {at: null, error: '', busy: false},
+    backup: { at: null, error: '', busy: false },
     next_refresh_at: null,
     auto_refreshing: false,
     ...overrides,

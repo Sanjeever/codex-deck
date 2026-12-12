@@ -1,7 +1,7 @@
-import {useState, type ReactNode} from 'react';
-import type {SessionIssue} from '../bridge/api';
+import { useState, type ReactNode } from 'react';
+import type { SessionIssue } from '../bridge/api';
 
-export function Highlight({text, query}: {text: string; query: string}) {
+export function Highlight({ text, query }: { text: string; query: string }) {
   const needle = query.trim();
   if (!needle) return <>{text}</>;
   const parts: ReactNode[] = [];
@@ -16,12 +16,30 @@ export function Highlight({text, query}: {text: string; query: string}) {
   return <>{parts}</>;
 }
 
-export function ReadIssues({issues, safeText}: {issues: SessionIssue[]; safeText: (text: string) => string}) {
+export function ReadIssues({
+  issues,
+  safeText,
+}: {
+  issues: SessionIssue[];
+  safeText: (text: string) => string;
+}) {
   const [open, setOpen] = useState(false);
   if (!issues.length) return null;
-  return <details className="session-issues" open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>读取提示 · {issues.length} 项</summary>
-    {open && issues.map((issue, index) => <p key={index}>{safeText(`${issue.file}${issue.line ? `:${issue.line}` : ''} · ${issue.message}`)}</p>)}
-  </details>;
+  return (
+    <details
+      className="session-issues"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>读取提示 · {issues.length} 项</summary>
+      {open &&
+        issues.map((issue, index) => (
+          <p key={index}>
+            {safeText(`${issue.file}${issue.line ? `:${issue.line}` : ''} · ${issue.message}`)}
+          </p>
+        ))}
+    </details>
+  );
 }
 
 export function localDate(value?: string) {
@@ -30,11 +48,24 @@ export function localDate(value?: string) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export function localTime(value?: string) {return value ? new Date(value).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', hour12: false}) : ''}
+export function localTime(value?: string) {
+  return value
+    ? new Date(value).toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : '';
+}
 
 export function groupBy<T, K>(values: T[], key: (value: T) => K) {
   const groups = new Map<K, T[]>();
-  for (const value of values) {const group = key(value); const items = groups.get(group); if (items) items.push(value); else groups.set(group, [value])}
+  for (const value of values) {
+    const group = key(value);
+    const items = groups.get(group);
+    if (items) items.push(value);
+    else groups.set(group, [value]);
+  }
   return groups;
 }
 
@@ -42,6 +73,8 @@ export function projectLabel(path: string, projects: string[]) {
   if (!path) return '项目未知';
   const parts = path.split(/[\\/]/).filter(Boolean);
   const name = parts.at(-1) ?? path;
-  const repeated = projects.some(project => project !== path && project.split(/[\\/]/).filter(Boolean).at(-1) === name);
+  const repeated = projects.some(
+    (project) => project !== path && project.split(/[\\/]/).filter(Boolean).at(-1) === name,
+  );
   return repeated ? parts.slice(-2).join('/') : name;
 }

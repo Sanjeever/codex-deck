@@ -41,7 +41,7 @@ try {
   }
 
   const args = process.argv.slice(2);
-  if (['dev', 'build'].includes(args[0]) && !args.some(arg => /^-tags(=|$)/.test(arg))) {
+  if (['dev', 'build'].includes(args[0]) && !args.some((arg) => /^-tags(=|$)/.test(arg))) {
     args.push(...platformTags);
   }
   const child = spawn(binary, args, { cwd: root, env, stdio: 'inherit' });
