@@ -53,7 +53,7 @@ export function analyze(data: SessionStats[], days: string[], filters: Filters, 
     tools: Counts = new Map(),
     hours: Counts = new Map(),
     lengths: Counts = new Map();
-  const rows: { session: SessionSummary; value: number; requests: number }[] = [];
+  const rows: { session: SessionSummary; value: number; requests: number; latest: string }[] = [];
   let total = 0;
   const active = new Set<string>();
   const first = days[0],
@@ -68,6 +68,7 @@ export function analyze(data: SessionStats[], days: string[], filters: Filters, 
     if (filters.project && session.project !== filters.project) continue;
     let requests = 0,
       value = 0,
+      latest = '',
       matched = false;
     for (const hour of row.hours) {
       const day = hour.time.slice(0, 10);
@@ -84,6 +85,7 @@ export function analyze(data: SessionStats[], days: string[], filters: Filters, 
       requests += hour.requests ?? 0;
       if (count == null) continue;
       matched = true;
+      if (day > latest) latest = day;
       active.add(day);
       value += count;
       add(models, hour.model ?? '', count);
@@ -93,7 +95,7 @@ export function analyze(data: SessionStats[], days: string[], filters: Filters, 
     total += value;
     if (requests) add(lengths, size(requests), 1);
     if (filters.length && (!requests || filters.length !== size(requests))) continue;
-    rows.push({ session, value, requests });
+    rows.push({ session, value, requests, latest });
   }
   rows.sort((a, b) => b.value - a.value || b.requests - a.requests);
   return { daily, projects, models, tools, hours, lengths, rows, total, active: active.size };

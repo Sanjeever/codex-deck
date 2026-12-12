@@ -22,7 +22,7 @@ export function Insights({
   safeText: (text: string) => string;
   open: (session: SessionSummary) => void;
 }) {
-  const [filters, setFilters] = useState(defaults);
+  const [selection, setFilters] = useState(defaults);
   const [metric, setMetric] = useState<Metric>('requests');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(40);
@@ -48,6 +48,18 @@ export function Insights({
       years: [...years].sort().reverse(),
     };
   }, [data]);
+  const filters = useMemo(
+    () => ({
+      ...selection,
+      model: options.models.includes(selection.model) ? selection.model : '',
+      project: options.projects.includes(selection.project) ? selection.project : '',
+      range:
+        selection.range.length !== 4 || options.years.includes(selection.range)
+          ? selection.range
+          : defaults.range,
+    }),
+    [selection, options],
+  );
   const today = localDate(new Date().toISOString());
   const days = useMemo(
     () => dates(filters.range, new Date(today + 'T12:00:00')),
@@ -325,7 +337,7 @@ export function Insights({
                     <h3 className="mt-4">{t('insights:results', { count: rows.length })}</h3>
                   </div>
                   <div className="overflow-y-auto px-2 pb-2">
-                    {rows.slice(0, limit).map(({ session, value }) => (
+                    {rows.slice(0, limit).map(({ session, value, latest }) => (
                       <button
                         key={session.id}
                         className="insight-result"
@@ -334,7 +346,7 @@ export function Insights({
                         <span className="truncate text-[13px] font-medium">{title(session)}</span>
                         <span className="text-xs">{number(value)}</span>
                         <span className="truncate text-muted-foreground text-xs">
-                          {project(session.project)} · {localDate(session.updated_at)}
+                          {project(session.project)} · {latest}
                         </span>
                       </button>
                     ))}

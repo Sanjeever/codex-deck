@@ -57,6 +57,13 @@ it('按发生时间和模型统计，同一个工具筛选不累计其他工具'
   expect(analyze([sample], [day], { ...defaults, model: 'slow' }, 'tokens').daily.size).toBe(0);
   expect(analyze([sample], [day], { ...defaults, tool: 'edit' }, 'tools').total).toBe(2);
   expect(analyze([sample], [day], defaults, 'requests').total).toBe(5);
+  const days = ['2026-12-12', '2026-12-13'];
+  const crossing = {
+    ...sample,
+    hours: days.map((date) => ({ time: date + 'T11:00:00Z', requests: 1 })),
+  };
+  const selected = analyze([crossing], days, { ...defaults, day: days[0] }, 'requests');
+  expect(selected.rows[0]).toMatchObject({ latest: days[0], value: 1 });
   expect(analyze([sample], [day], { ...defaults, source: 'sub' }, 'requests').rows).toHaveLength(0);
 });
 
