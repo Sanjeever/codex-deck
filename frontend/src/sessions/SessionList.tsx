@@ -138,6 +138,14 @@ export function SessionList({
                   ? t('sessions:missing')
                   : t('sessions:empty')}
             </h2>
+            {b.list.source &&
+              !b.search &&
+              !b.project &&
+              !b.date &&
+              !b.model &&
+              b.agents === 'main' && (
+                <p className="text-xs wrap-anywhere">{safeText(b.list.source)}</p>
+              )}
             {b.search || b.project || b.date || b.model || b.agents !== 'main' ? (
               <Button
                 variant="secondary"

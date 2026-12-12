@@ -87,7 +87,8 @@ async function open() {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: /继续开发终端/ }));
   });
-  await press('换号继续');
+  await press('继续会话');
+  fireEvent.click(screen.getByRole('menuitem', { name: '换号继续' }));
 }
 
 it.each([false, true])('从会话切换账号后复制指定 ID 续接命令，daemon=%s', async (daemon) => {
