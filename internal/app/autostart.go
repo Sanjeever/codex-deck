@@ -1,9 +1,9 @@
 package app
 
 import (
-	"fmt"
-
 	"codex-deck/internal/autostart"
+
+	msg "codex-deck/internal/message"
 )
 
 func (a *App) GetAutoStart() (bool, error) {
@@ -15,7 +15,7 @@ func (a *App) GetAutoStart() (bool, error) {
 	}
 	enabled, err := m.Enabled()
 	if err != nil {
-		return false, fmt.Errorf("读取开机自启动设置失败: %w", err)
+		return false, msg.ReadStartup.Err(err)
 	}
 	return enabled, nil
 }
@@ -28,7 +28,7 @@ func (a *App) SetAutoStart(enabled bool) (bool, error) {
 		return false, err
 	}
 	if err := m.Set(enabled); err != nil {
-		return false, fmt.Errorf("修改开机自启动设置失败: %w", err)
+		return false, msg.SaveStartup.Err(err)
 	}
 	return m.Enabled()
 }

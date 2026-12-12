@@ -7,25 +7,27 @@ import (
 
 	"github.com/energye/systray"
 	"github.com/godbus/dbus/v5"
+
+	msg "codex-deck/internal/message"
 )
 
 func Start(icon []byte, actions Actions) (*Controller, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
-		return nil, fmt.Errorf("连接桌面会话失败: %w", err)
+		return nil, msg.DesktopConnection.Err(err)
 	}
 	defer conn.Close()
 	watcher := conn.Object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher")
 	value, err := watcher.GetProperty("org.kde.StatusNotifierWatcher.IsStatusNotifierHostRegistered")
 	if err != nil {
-		return nil, fmt.Errorf("当前桌面不支持系统托盘: %w", err)
+		return nil, msg.UnsupportedTray.Err(err)
 	}
 	var available bool
 	if err := value.Store(&available); err != nil {
 		return nil, err
 	}
 	if !available {
-		return nil, fmt.Errorf("当前桌面没有运行托盘宿主")
+		return nil, msg.MissingTrayHost.Err()
 	}
 	// 提前设置图标和菜单，避免注册时导出空内容。
 	update := configure(icon, actions)
@@ -42,11 +44,11 @@ func Start(icon []byte, actions Actions) (*Controller, error) {
 		err = value.Store(&items)
 	}
 	if err == nil && !slices.Contains(items, owner+"/StatusNotifierItem") {
-		err = fmt.Errorf("托盘宿主未注册 Codex Deck 图标")
+		err = msg.TrayIcon.Err()
 	}
 	if err != nil {
 		stop()
-		return nil, fmt.Errorf("注册系统托盘失败: %w", err)
+		return nil, msg.RegisterTray.Err(err)
 	}
 	return &Controller{Update: update, Stop: stop}, nil
 }

@@ -24,6 +24,7 @@ static CodexDeckTrayTarget *target;
 static NSMenuItem *applicationQuitItem;
 static id applicationQuitTarget;
 static NSMenuItem *currentItem, *quotaItem, *updatedItem, *statusMessageItem, *refreshItem, *switchItem;
+static NSMenuItem *showItem, *quitItem;
 
 static void onMainThread(void (^action)(void)) {
     if ([NSThread isMainThread]) {
@@ -107,21 +108,21 @@ bool codexDeckTrayStart(void) {
         }
         NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Codex Deck"];
         menu.autoenablesItems = NO;
-        currentItem = [menu addItemWithTitle:@"未识别当前账号" action:nil keyEquivalent:@""];
-        quotaItem = [menu addItemWithTitle:@"5H 未知 · Weekly 未知" action:nil keyEquivalent:@""];
-        updatedItem = [menu addItemWithTitle:@"尚未查询" action:nil keyEquivalent:@""];
+        currentItem = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+        quotaItem = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+        updatedItem = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
         statusMessageItem = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
         for (NSMenuItem *item in @[currentItem, quotaItem, updatedItem, statusMessageItem]) item.enabled = NO;
         statusMessageItem.hidden = YES;
-        refreshItem = [menu addItemWithTitle:@"刷新当前账号" action:@selector(refresh:) keyEquivalent:@""];
+        refreshItem = [menu addItemWithTitle:@"" action:@selector(refresh:) keyEquivalent:@""];
         refreshItem.target = target;
         refreshItem.enabled = NO;
-        switchItem = [menu addItemWithTitle:@"切换账号" action:nil keyEquivalent:@""];
+        switchItem = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
         switchItem.enabled = NO;
-        NSMenuItem *show = [menu addItemWithTitle:@"显示窗口" action:@selector(showWindow:) keyEquivalent:@""];
-        show.target = target;
-        NSMenuItem *quit = [menu addItemWithTitle:@"退出" action:@selector(quitApp:) keyEquivalent:@""];
-        quit.target = target;
+        showItem = [menu addItemWithTitle:@"" action:@selector(showWindow:) keyEquivalent:@""];
+        showItem.target = target;
+        quitItem = [menu addItemWithTitle:@"" action:@selector(quitApp:) keyEquivalent:@""];
+        quitItem.target = target;
         statusItem.menu = menu;
         [menu release];
         ready = true;
@@ -141,7 +142,11 @@ void codexDeckTrayUpdate(const char *payload) {
             statusMessageItem.title = menu[@"status"];
             statusMessageItem.hidden = [menu[@"status"] length] == 0;
             refreshItem.enabled = [menu[@"refresh_enabled"] boolValue];
-            NSMenu *accounts = [[NSMenu alloc] initWithTitle:@"切换账号"];
+            refreshItem.title = menu[@"refresh_label"];
+            switchItem.title = menu[@"switch_label"];
+            showItem.title = menu[@"show_label"];
+            quitItem.title = menu[@"quit_label"];
+            NSMenu *accounts = [[NSMenu alloc] initWithTitle:switchItem.title];
             accounts.autoenablesItems = NO;
             for (NSDictionary *account in menu[@"accounts"]) {
                 NSMenuItem *item = [accounts addItemWithTitle:account[@"title"] action:@selector(switchAccount:) keyEquivalent:@""];

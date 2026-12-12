@@ -3,6 +3,8 @@ package app
 import (
 	"codex-deck/internal/deck"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	msg "codex-deck/internal/message"
 )
 
 func (a *App) ImportAuth() (*deck.AuthImportPreview, error) {
@@ -11,8 +13,8 @@ func (a *App) ImportAuth() (*deck.AuthImportPreview, error) {
 		return nil, err
 	}
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "导入 auth.json", DefaultFilename: "auth.json", ShowHiddenFiles: true,
-		Filters: []runtime.FileFilter{{DisplayName: "JSON 认证文件", Pattern: "*.json"}},
+		Title: msg.ImportAuth.Text(), DefaultFilename: "auth.json", ShowHiddenFiles: true,
+		Filters: []runtime.FileFilter{{DisplayName: msg.AuthFile.Text(), Pattern: "*.json"}},
 	})
 	if err != nil || path == "" {
 		return nil, err
@@ -53,8 +55,8 @@ func (a *App) ExportAuth(id string) (bool, error) {
 		return false, err
 	}
 	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title: "导出 auth.json", DefaultFilename: "auth.json", ShowHiddenFiles: true, CanCreateDirectories: true,
-		Filters: []runtime.FileFilter{{DisplayName: "JSON 认证文件", Pattern: "*.json"}},
+		Title: msg.ExportAuth.Text(), DefaultFilename: "auth.json", ShowHiddenFiles: true, CanCreateDirectories: true,
+		Filters: []runtime.FileFilter{{DisplayName: msg.AuthFile.Text(), Pattern: "*.json"}},
 	})
 	if err != nil || path == "" {
 		return false, err
@@ -65,10 +67,10 @@ func (a *App) ExportAuth(id string) (bool, error) {
 	}
 	if cliTarget {
 		choice, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
-			Type: runtime.WarningDialog, Title: "覆盖 CLI 凭据", Message: "覆盖 CLI 的 auth.json？这会改变 CLI 当前账号。重新启动 Codex CLI 后生效；共享后台服务在运行时还需执行 codex app-server daemon restart。",
-			Buttons: []string{"取消", "确认覆盖"}, DefaultButton: "取消", CancelButton: "取消",
+			Type: runtime.WarningDialog, Title: msg.OverwriteCLI.Text(), Message: msg.OverwriteWarning.Text(),
+			Buttons: []string{msg.Cancel.Text(), msg.ConfirmOverwrite.Text()}, DefaultButton: msg.Cancel.Text(), CancelButton: msg.Cancel.Text(),
 		})
-		if err != nil || choice != "确认覆盖" {
+		if err != nil || choice != msg.ConfirmOverwrite.Text() {
 			return false, err
 		}
 	}

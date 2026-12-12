@@ -2,7 +2,8 @@ package app
 
 import (
 	"codex-deck/internal/sessions"
-	"fmt"
+
+	msg "codex-deck/internal/message"
 )
 
 // Session bindings wait for initialization but do not depend on account loading,
@@ -10,7 +11,7 @@ import (
 func (a *App) sessionReader() (*sessions.Service, error) {
 	<-a.ready
 	if a.sessions == nil {
-		return nil, fmt.Errorf("会话读取服务未初始化")
+		return nil, msg.SessionService.Err()
 	}
 	return a.sessions, nil
 }

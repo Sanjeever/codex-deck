@@ -2,13 +2,14 @@ package app
 
 import (
 	"context"
-	"fmt"
 	systemruntime "runtime"
 
 	"codex-deck/internal/autostart"
 	"codex-deck/internal/deck"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	msg "codex-deck/internal/message"
 )
 
 func (a *App) activate(data options.SecondInstanceData) {
@@ -41,7 +42,7 @@ func (a *App) domReady(ctx context.Context) {
 		if prepareErr := prepareHiddenWindow(ctx); prepareErr != nil {
 			runtime.Show(ctx)
 			if s != nil {
-				s.SetDesktopError(fmt.Errorf("准备隐藏启动窗口失败: %w", prepareErr))
+				s.SetDesktopError(msg.HiddenStartup.Err(prepareErr))
 			}
 		}
 	}
@@ -56,7 +57,7 @@ func (a *App) domReady(ctx context.Context) {
 	a.stopTray, a.trayReady = stop, trayErr == nil
 	a.desktopMu.Unlock()
 	if trayErr != nil {
-		s.SetDesktopError(fmt.Errorf("托盘不可用，关闭窗口将退出应用: %w", trayErr))
+		s.SetDesktopError(msg.TrayUnavailable.Err(trayErr))
 		if a.startHidden {
 			a.showWindow()
 		}
@@ -74,7 +75,7 @@ func (a *App) domReady(ctx context.Context) {
 	}
 	screens, err := runtime.ScreenGetAll(ctx)
 	if err != nil {
-		s.SetDesktopError(fmt.Errorf("恢复窗口位置失败: %w", err))
+		s.SetDesktopError(msg.RestoreWindow.Err(err))
 		return
 	}
 	width, height, x, y := window.Width, window.Height, window.X, window.Y
@@ -107,7 +108,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 		width, height := runtime.WindowGetSize(ctx)
 		x, y := runtime.WindowGetPosition(ctx)
 		if err := s.SaveWindow(deck.WindowState{Width: width, Height: height, X: x, Y: y}); err != nil {
-			s.SetDesktopError(fmt.Errorf("保存窗口状态失败: %w", err))
+			s.SetDesktopError(msg.SaveWindow.Err(err))
 			a.desktopMu.Lock()
 			a.quitting = false
 			a.desktopMu.Unlock()
@@ -130,10 +131,10 @@ func (a *App) initialiseNotifications() error {
 		return nil
 	}
 	if !runtime.IsNotificationAvailable(a.ctx) {
-		return fmt.Errorf("当前系统无法发送桌面通知")
+		return msg.NotificationUnavailable.Err()
 	}
 	if err := runtime.InitializeNotifications(a.ctx); err != nil {
-		return fmt.Errorf("初始化通知失败: %w", err)
+		return msg.InitNotifications.Err(err)
 	}
 	a.notificationsReady = true
 	return nil

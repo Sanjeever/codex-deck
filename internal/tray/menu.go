@@ -8,6 +8,10 @@ type Account struct {
 }
 
 type Menu struct {
+	RefreshLabel   string    `json:"refresh_label"`
+	SwitchLabel    string    `json:"switch_label"`
+	ShowLabel      string    `json:"show_label"`
+	QuitLabel      string    `json:"quit_label"`
 	Current        string    `json:"current"`
 	Quota          string    `json:"quota"`
 	Updated        string    `json:"updated"`

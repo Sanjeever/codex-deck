@@ -2,30 +2,39 @@
 
 package tray
 
-import "github.com/energye/systray"
+import (
+	msg "codex-deck/internal/message"
+	"github.com/energye/systray"
+)
 
 func configure(icon []byte, actions Actions) func(Menu) {
 	systray.SetIcon(icon)
 	systray.SetTitle("Codex Deck")
 	systray.SetTooltip("Codex Deck")
 	systray.SetOnClick(func(systray.IMenu) { go actions.Show() })
-	current := systray.AddMenuItem("未识别当前账号", "")
-	quota := systray.AddMenuItem("5H 未知 · Weekly 未知", "")
-	updated := systray.AddMenuItem("尚未查询", "")
+	current := systray.AddMenuItem(msg.NoCurrent.Text(), "")
+	quota := systray.AddMenuItem(msg.UnknownQuota.Text(), "")
+	updated := systray.AddMenuItem(msg.NeverChecked.Text(), "")
 	status := systray.AddMenuItem("", "")
 	for _, item := range []*systray.MenuItem{current, quota, updated, status} {
 		item.Disable()
 	}
 	status.Hide()
-	refresh := systray.AddMenuItem("刷新当前账号", "")
+	refresh := systray.AddMenuItem(msg.RefreshCurrent.Text(), "")
 	refresh.Disable()
 	refresh.Click(func() { go actions.Refresh() })
-	switchMenu := systray.AddMenuItem("切换账号", "")
+	switchMenu := systray.AddMenuItem(msg.SwitchAccount.Text(), "")
 	switchMenu.Disable()
-	systray.AddMenuItem("显示窗口", "").Click(func() { go actions.Show() })
-	systray.AddMenuItem("退出", "").Click(func() { go actions.Quit() })
+	show := systray.AddMenuItem(msg.ShowWindow.Text(), "")
+	show.Click(func() { go actions.Show() })
+	quit := systray.AddMenuItem(msg.Quit.Text(), "")
+	quit.Click(func() { go actions.Quit() })
 	accounts := map[string]*systray.MenuItem{}
 	return func(menu Menu) {
+		refresh.SetTitle(menu.RefreshLabel)
+		switchMenu.SetTitle(menu.SwitchLabel)
+		show.SetTitle(menu.ShowLabel)
+		quit.SetTitle(menu.QuitLabel)
 		current.SetTitle(menu.Current)
 		quota.SetTitle(menu.Quota)
 		updated.SetTitle(menu.Updated)

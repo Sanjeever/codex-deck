@@ -1,11 +1,12 @@
 package tray
 
 import (
-	"fmt"
 	"runtime"
 	"time"
 
 	"github.com/energye/systray"
+
+	msg "codex-deck/internal/message"
 )
 
 func Start(icon []byte, actions Actions) (*Controller, error) {
@@ -27,6 +28,6 @@ func Start(icon []byte, actions Actions) (*Controller, error) {
 		return &Controller{Update: update, Stop: func() { systray.Quit(); <-done }}, nil
 	case <-time.After(5 * time.Second):
 		systray.Quit()
-		return nil, fmt.Errorf("初始化 Windows 托盘失败")
+		return nil, msg.WindowsTray.Err()
 	}
 }

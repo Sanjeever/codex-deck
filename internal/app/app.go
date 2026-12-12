@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,7 +9,7 @@ import (
 	"time"
 
 	"codex-deck/internal/deck"
-	"codex-deck/internal/message"
+	msg "codex-deck/internal/message"
 	"codex-deck/internal/network"
 	"codex-deck/internal/sessions"
 	"codex-deck/internal/update"
@@ -63,7 +62,7 @@ func (a *App) startup(ctx context.Context) {
 	a.sessions = sessions.NewService(ctx, cliHome)
 	a.service, a.err = deck.NewService(ctx, filepath.Join(home, ".codex-deck.json"), cliHome)
 	if a.err == nil {
-		message.SetLanguage(a.service.GetState().Language)
+		msg.SetLanguage(a.service.GetState().Language)
 		a.service.SetNotifier(a.notifyLowQuota)
 		a.updater = update.New(a.build.Version, func() { runtime.EventsEmit(ctx, "deck:state", a.viewState(a.service.GetState())) })
 		a.updater.Client.Transport = a.service.HTTP
@@ -148,7 +147,7 @@ type AppState struct {
 func (a *App) viewState(state deck.State) AppState {
 	result := AppState{
 		Language:       state.Language,
-		Locale:         message.Language(),
+		Locale:         msg.Language(),
 		Network:        state.Network,
 		DesktopError:   state.DesktopError,
 		Preferences:    state.Preferences,
@@ -193,7 +192,7 @@ func (a *App) InstallUpdate() error {
 		return err
 	}
 	if a.build.Development {
-		return fmt.Errorf("开发版不能自动安装更新")
+		return msg.DevelopmentUpdate.Err()
 	}
 	go func() {
 		if err := a.updater.Start(a.ctx, func() error {
@@ -250,7 +249,7 @@ func (a *App) SetAutomaticPaused(paused bool) error {
 	a.desktopMu.Unlock()
 	a.invalidateTray()
 	if blocked {
-		return fmt.Errorf("托盘操作正在进行，请稍后再试")
+		return msg.TrayBusy.Err()
 	}
 	return nil
 }
@@ -371,7 +370,7 @@ func (a *App) BeginLogin(target string) (LoginInfo, error) {
 	if err = browser.OpenURL(l.URL); err != nil {
 		s.CancelLogin(l.ID)
 		finishErr := s.WaitLogin(l.ID)
-		return LoginInfo{}, fmt.Errorf("打开浏览器失败: %v；%v", err, finishErr)
+		return LoginInfo{}, msg.OpenBrowser.Err(err, finishErr)
 	}
 	return LoginInfo{ID: l.ID}, nil
 }
@@ -409,10 +408,10 @@ func (a *App) authorizeNotifications(enabled, previouslyEnabled bool) error {
 		}
 		granted, err := runtime.RequestNotificationAuthorization(a.ctx)
 		if err != nil {
-			return fmt.Errorf("请求通知权限失败: %w", err)
+			return msg.NotificationPermission.Err(err)
 		}
 		if !granted {
-			return fmt.Errorf("通知权限未开启，请在系统设置中允许 Codex Deck 发送通知")
+			return msg.NotificationsDisabled.Err()
 		}
 	}
 	return nil

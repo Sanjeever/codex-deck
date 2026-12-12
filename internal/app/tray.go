@@ -2,13 +2,14 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"runtime"
 	"time"
 
 	"codex-deck/internal/deck"
 	"codex-deck/internal/tray"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	msg "codex-deck/internal/message"
 )
 
 func (a *App) startTray() (func(), error) {
@@ -75,7 +76,7 @@ func (a *App) runTrayAction(label string, action func(*deck.Service) (string, er
 	a.emitTrayState()
 	message, err := action(s)
 	if err != nil {
-		message = "托盘操作失败 · " + err.Error()
+		message = msg.TrayFailed.Text() + err.Error()
 	}
 	a.desktopMu.Lock()
 	a.trayBusy, a.trayMessage, a.trayFailed = "", message, err != nil
@@ -91,23 +92,23 @@ func (a *App) emitTrayState() {
 }
 
 func (a *App) refreshFromTray() {
-	a.runTrayAction("正在刷新当前账号", func(s *deck.Service) (string, error) {
+	a.runTrayAction(msg.Refreshing.Text(), func(s *deck.Service) (string, error) {
 		state := s.GetState()
 		if state.CLIError != "" {
-			return "", fmt.Errorf("CLI 同步失败: %s", state.CLIError)
+			return "", msg.CLISync.Err(state.CLIError)
 		}
 		for _, account := range state.Accounts {
 			if account.Current {
 				return "", s.RefreshAccount(account.ID)
 			}
 		}
-		return "", fmt.Errorf("未识别当前账号，请在窗口中刷新账号")
+		return "", msg.RefreshInWindow.Err()
 	})
 }
 
 func (a *App) switchFromTray(id string) {
 	confirm := false
-	a.runTrayAction("正在切换账号", func(s *deck.Service) (string, error) {
+	a.runTrayAction(msg.Switching.Text(), func(s *deck.Service) (string, error) {
 		state := s.GetState()
 		found := false
 		for _, account := range state.Accounts {
@@ -117,25 +118,25 @@ func (a *App) switchFromTray(id string) {
 					return "", nil
 				}
 				if account.AuthError != "" {
-					return "", fmt.Errorf("账号需要重新登录，请在窗口中处理")
+					return "", msg.LoginInWindow.Err()
 				}
 			}
 		}
 		if !found {
-			return "", fmt.Errorf("账号已移除，请重新选择")
+			return "", msg.ReselectAccount.Err()
 		}
 		if state.CLIStore != "file" {
 			confirm = true
-			return "请在窗口中确认文件凭据存储", nil
+			return msg.ConfirmInWindow.Text(), nil
 		}
 		result, err := s.Switch(id, false)
 		if err != nil {
 			return "", err
 		}
 		if result.CLIDaemonRunning {
-			return "账号已切换 · 请执行 codex app-server daemon restart", nil
+			return msg.RestartDaemon.Text(), nil
 		}
-		return "账号已切换 · 请重启 Codex CLI", nil
+		return msg.RestartCLI.Text(), nil
 	})
 	if confirm {
 		a.showWindow()

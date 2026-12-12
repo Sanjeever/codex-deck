@@ -12,8 +12,9 @@ void codexDeckTrayStop(void);
 import "C"
 
 import (
+	msg "codex-deck/internal/message"
+
 	"encoding/json"
-	"fmt"
 	"unsafe"
 )
 
@@ -22,7 +23,7 @@ var callbacks Actions
 func Start(_ []byte, actions Actions) (*Controller, error) {
 	callbacks = actions
 	if !bool(C.codexDeckTrayStart()) {
-		return nil, fmt.Errorf("创建 macOS 菜单栏图标失败")
+		return nil, msg.MacTray.Err()
 	}
 	return &Controller{Update: func(menu Menu) {
 		data, err := json.Marshal(menu)

@@ -7,7 +7,22 @@ import (
 	"time"
 
 	"codex-deck/internal/deck"
+	"codex-deck/internal/message"
 )
+
+func TestTrayMenuFollowsLanguage(t *testing.T) {
+	defer message.SetLanguage(message.Language())
+	message.SetLanguage("en")
+	menu := trayMenu(deck.State{}, time.Now(), false, "", "")
+	if menu.QuitLabel != "Quit" || menu.ShowLabel != "Show window" || menu.Current != "No current account detected" {
+		t.Fatal(menu)
+	}
+	message.SetLanguage("zh-CN")
+	menu = trayMenu(deck.State{}, time.Now(), false, "", "")
+	if menu.QuitLabel != "退出" || menu.SwitchLabel != "切换账号" {
+		t.Fatal(menu)
+	}
+}
 
 func TestTrayMenuQuotaPrivacyAndActions(t *testing.T) {
 	now := time.Now()
