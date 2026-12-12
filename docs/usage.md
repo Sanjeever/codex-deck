@@ -96,6 +96,8 @@ Sessions are read-only. Deck never edits or deletes records, executes recorded a
 
 Open **Insights** to scan local session files. The default view shows user requests in main sessions over the last 30 days. Choose a project, model, session source or date range. Switch to **Response tokens** or **Operations**, or choose a year for the activity calendar. Use refresh to pick up new records.
 
+The charts resize to fit one screen. Use the arrows beside each heading to page through projects, models, tools and related sessions independently. The number of rows per page adjusts to the window height.
+
 The **Tools** chart defaults to **By operation** and counts recorded completions such as running commands or editing files. Choose **By tool name** to see **Tool calls** made by the model. If one `exec` call runs three commands, the first view counts three command executions and the second counts one `exec` call. Each view uses its own records. Neither infers missing events from the other.
 
 Select a day, weekday and hour, project, model or tool to explore related sessions. Selecting an operation or tool filters the trend and related sessions to that entry. Switching groups clears the entry selection and keeps the selected day or hour. A request-count range narrows the session list. Search titles and projects in the list and select a result to open it in **Sessions**. The date beside each result is its latest matching day.
