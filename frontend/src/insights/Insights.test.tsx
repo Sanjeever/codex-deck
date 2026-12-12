@@ -24,7 +24,8 @@ const sample: SessionStats = {
       model: 'fast',
       tokens: 12,
       requests: 3,
-      tools: { check: 5, edit: 2 },
+      operations: { CommandExecution: 8, FileChange: 3 },
+      tools: { exec: 5, edit: 2 },
     },
     { time: day + 'T11:00:00Z', model: 'slow', requests: 2 },
   ],
@@ -55,7 +56,9 @@ it('仅连接唯一明确的父会话，循环和重复 ID 不会重复遍历', 
 it('按发生时间和模型统计，同一个工具筛选不累计其他工具', () => {
   expect(dates('2024', new Date())).toHaveLength(366);
   expect(analyze([sample], [day], { ...defaults, model: 'slow' }, 'tokens').daily.size).toBe(0);
-  expect(analyze([sample], [day], { ...defaults, tool: 'edit' }, 'tools').total).toBe(2);
+  expect(
+    analyze([sample], [day], { ...defaults, toolView: 'tools', tool: 'edit' }, 'tools').total,
+  ).toBe(2);
   expect(analyze([sample], [day], defaults, 'requests').total).toBe(5);
   const days = ['2026-12-12', '2026-12-13'];
   const crossing = {
@@ -65,6 +68,52 @@ it('按发生时间和模型统计，同一个工具筛选不累计其他工具'
   const selected = analyze([crossing], days, { ...defaults, day: days[0] }, 'requests');
   expect(selected.rows[0]).toMatchObject({ latest: days[0], value: 1 });
   expect(analyze([sample], [day], { ...defaults, source: 'sub' }, 'requests').rows).toHaveLength(0);
+});
+
+it('工具调用和操作记录各自缺失时不互相补计', () => {
+  const data = [
+    {
+      ...sample,
+      hours: [
+        { time: day + 'T10:00:00Z', tools: { exec: 1 } },
+        { time: day + 'T11:00:00Z', operations: { CommandExecution: 3 } },
+      ],
+    },
+  ];
+  const actions = analyze(data, [day], defaults, 'tools');
+  expect([...actions.tools]).toEqual([['CommandExecution', 3]]);
+  expect([...actions.hours.values()]).toEqual([3]);
+  const calls = analyze(data, [day], { ...defaults, toolView: 'tools' }, 'tools');
+  expect([...calls.tools]).toEqual([['exec', 1]]);
+  expect([...calls.hours.values()]).toEqual([1]);
+});
+
+it('切换工具分组时保留日期并同步趋势、分布和相关会话', async () => {
+  stubBackend({
+    GetState: async () => createState(),
+    SetAutomaticPaused: async () => {},
+    SessionInsights: async () => ({ sessions: [sample], issues: [], missing: false }),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '洞察' }));
+  const group = await screen.findByRole('combobox', { name: '工具分组方式' });
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+  expect(screen.queryByText('exec')).toBeNull();
+  fireEvent.click(button('操作次数'));
+  fireEvent.click(button(day + ' · 11'));
+  fireEvent.click(button(/执行命令\s*8/));
+  expect(button(day + ' · 8').getAttribute('aria-pressed')).toBe('true');
+  expect(button(/task\s*8/)).toBeTruthy();
+  fireEvent.change(group, { target: { value: 'tools' } });
+  expect(screen.queryByText('执行命令')).toBeNull();
+  expect(button('工具调用').getAttribute('aria-pressed')).toBe('true');
+  expect(button(day + ' · 7').getAttribute('aria-pressed')).toBe('true');
+  expect(button(/task\s*7/)).toBeTruthy();
+  fireEvent.click(button(/exec\s*5/));
+  expect(button(/task\s*5/)).toBeTruthy();
+  fireEvent.click(button('重置筛选'));
+  expect(button(/执行命令\s*8/)).toBeTruthy();
+  expect(button('用户请求').getAttribute('aria-pressed')).toBe('true');
 });
 
 it('打开洞察才读取记录，日期联动、隐私、快捷键和会话跳转共用真实界面', async () => {

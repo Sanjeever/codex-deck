@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { locale, t } from '../i18n';
 import { type Counts, weekday } from './metrics';
 
@@ -19,9 +19,15 @@ export function Ranking({
   selected,
   select,
   title,
+  action,
   label,
   ordered = false,
-}: ChartProps & { title: string; label: (key: string) => string; ordered?: boolean }) {
+}: ChartProps & {
+  title: string;
+  action?: ReactNode;
+  label: (key: string) => string;
+  ordered?: boolean;
+}) {
   const max = maximum(counts);
   const [expanded, setExpanded] = useState(false);
   const entries = [...counts].sort(([a, n], [b, m]) =>
@@ -29,7 +35,10 @@ export function Ranking({
   );
   return (
     <section>
-      <h3>{title}</h3>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3>{title}</h3>
+        {action}
+      </div>
       {entries.slice(0, expanded ? undefined : 5).map(([key, value]) => (
         <button
           key={key}

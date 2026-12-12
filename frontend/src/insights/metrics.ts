@@ -8,6 +8,7 @@ export type Filters = {
   range: string;
   day: string;
   hour: string;
+  toolView: 'operations' | 'tools';
   tool: string;
   length: string;
   source: string;
@@ -18,6 +19,7 @@ export const defaults: Filters = {
   range: '30',
   day: '',
   hour: '',
+  toolView: 'operations',
   tool: '',
   length: '',
   source: 'main',
@@ -41,10 +43,10 @@ export function weekday(day: string) {
 function size(n: number) {
   return n <= 1 ? '1' : n <= 5 ? '2–5' : n <= 10 ? '6–10' : n <= 25 ? '11–25' : '26+';
 }
-function toolCount(hour: SessionHour, tool: string) {
-  if (!hour.tools) return;
-  if (tool) return Object.hasOwn(hour.tools, tool) ? hour.tools[tool] : undefined;
-  return Object.values(hour.tools ?? {}).reduce((sum, n) => sum + n, 0);
+function toolCount(counts: SessionHour['tools'], tool: string) {
+  if (!counts) return;
+  if (tool) return Object.hasOwn(counts, tool) ? counts[tool] : undefined;
+  return Object.values(counts).reduce((sum, n) => sum + n, 0);
 }
 export function analyze(data: SessionStats[], days: string[], filters: Filters, metric: Metric) {
   const daily: Counts = new Map(),
@@ -74,14 +76,17 @@ export function analyze(data: SessionStats[], days: string[], filters: Filters, 
       const day = hour.time.slice(0, 10);
       if (day < first || day > last || (filters.model && filters.model !== hour.model)) continue;
       const hourKey = weekday(day) + '-' + Number(hour.time.slice(11, 13));
-      const count = metric === 'tools' ? toolCount(hour, filters.tool) : hour[metric];
+      const distribution = hour[filters.toolView];
+      const count = metric === 'tools' ? toolCount(distribution, filters.tool) : hour[metric];
       if (count != null) {
         add(daily, day, count);
         add(hours, hourKey, count);
       }
       if ((filters.day && day !== filters.day) || (filters.hour && hourKey !== filters.hour))
         continue;
-      for (const [key, n] of Object.entries(hour.tools ?? {})) add(tools, key, n);
+      if (distribution) {
+        for (const [key, n] of Object.entries(distribution)) add(tools, key, n);
+      }
       requests += hour.requests ?? 0;
       if (count == null) continue;
       matched = true;

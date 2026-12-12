@@ -95,10 +95,22 @@ export function Insights({
         undefined,
       )
     : null;
-  const selectDay = (day: string) => change({ day });
-  const tools = (tool: string) => {
+  const selectDay = (day: string) => change({ day, tool: filters.tool });
+  const operationNames: Record<string, string> = {
+    CommandExecution: t('insights:command'),
+    FileChange: t('insights:fileChange'),
+    ImageView: t('insights:imageView'),
+    WebSearch: t('insights:webSearch'),
+    ImageGeneration: t('insights:imageGeneration'),
+    McpToolCall: t('insights:mcp'),
+    DynamicToolCall: t('insights:dynamic'),
+    CollabAgentToolCall: t('insights:collaboration'),
+    Sleep: t('insights:sleep'),
+    Extension: t('insights:extension'),
+  };
+  const selectTool = (tool: string, toolView = filters.toolView) => {
     setMetric('tools');
-    change({ tool });
+    change({ day: filters.day, hour: filters.hour, toolView, tool });
   };
   const empty = metric === 'tokens' ? t('insights:unknownTokens') : t('insights:empty');
   const switchView = (
@@ -247,7 +259,7 @@ export function Insights({
                               change({});
                             }}
                           >
-                            {t(`insights:${m}`)}
+                            {t(`insights:${m === 'tools' ? filters.toolView : m}`)}
                           </Button>
                         ))}
                       </div>
@@ -301,14 +313,27 @@ export function Insights({
                   <Heatmap
                     counts={result.hours}
                     selected={filters.hour}
-                    select={(hour) => change({ hour })}
+                    select={(hour) => change({ hour, tool: filters.tool })}
                   />
                   <Ranking
                     title={t('insights:distribution')}
+                    action={
+                      <select
+                        className="cursor-pointer text-xs text-muted-foreground"
+                        aria-label={t('insights:groupTools')}
+                        value={filters.toolView}
+                        onChange={(e) => selectTool('', e.target.value as Filters['toolView'])}
+                      >
+                        <option value="operations">{t('insights:byOperation')}</option>
+                        <option value="tools">{t('insights:byName')}</option>
+                      </select>
+                    }
                     counts={result.tools}
                     selected={filters.tool}
-                    select={tools}
-                    label={safeText}
+                    select={selectTool}
+                    label={
+                      filters.toolView === 'operations' ? (key) => operationNames[key] : safeText
+                    }
                   />
                   <Ranking
                     title={t('insights:length')}
