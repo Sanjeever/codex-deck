@@ -18,7 +18,7 @@ A single plaintext JSON file keeps accounts, caches, UI preferences and notifica
 
 CLI files, login items, explicit credential exports and temporary installation files have separate owners. Startup settings must reflect the actual device registration. Restoring account data cannot manufacture a login item.
 
-Network settings and language live in the state file but stay out of WebDAV snapshots. Restore retains local values because proxy hosts, ports, credentials and desktop languages vary across devices.
+Network settings, language and appearance live in the state file but stay out of WebDAV snapshots. Restore retains local values because proxy hosts, ports, credentials and display preferences vary across devices.
 
 The CLI proxy lives exclusively in the active CLI directory's `.env`. Read it on demand. Never load its variables into the Deck process or expose unrelated entries to the frontend. Before writing, check for conflicting proxy edits and modify only HTTP/HTTPS entries in the latest file, preserving comments and unrelated variables. Save and report CLI file changes separately from Deck settings. Backups exclude the file.
 
@@ -50,7 +50,7 @@ The scheduler tracks cache age and reset deadlines even while hidden. Query the 
 
 Account operations and dialogs suspend new automatic queries and cancel interruptible usage reads. Complete and persist token exchanges already sent to avoid losing rotated credentials. Never hold the account state lock while waiting on the network. Background pushes preserve dialogs and drafts.
 
-An independent session service enumerates, parses, searches and reads details without account locks, refreshes or scheduler pauses. Read on first entry, filter changes, search and explicit refresh. Avoid persistent watchers and background scans. Cache summaries, detail indexes and results separately. Invalidate on file identity, size or modification time changes. Searches retain detail indexes and reuse results across pages. Keep file I/O outside the shared cache lock. Cancel obsolete list, detail and find requests independently and cancel everything on shutdown.
+An independent session service enumerates, parses, searches and reads details without account locks, refreshes or scheduler pauses. On entry, preview recent files by modification time, then complete the catalog using recorded timestamps and models. Filter metadata before scanning content. A full-text request returns a confirmed match early and continues by cursor, checking the time budget between files. Avoid persistent watchers and idle scans. Cache summaries, detail indexes and results separately. Invalidate on file identity, size or modification time changes. List searches leave detail indexes intact. Find within a session reuses its match list across pages. Keep file I/O outside the shared cache lock. Cancel obsolete list, detail and find requests independently and cancel everything on shutdown.
 
 Page events and long text into the WebView while searching all readable records. Distinguish unfinished tails from malformed lines. Surface unknown events, size limits and partial failures. See [supported formats](usage.md#file-support-and-limits).
 
@@ -68,7 +68,7 @@ Changes to accounts, credentials or portable settings trigger automatic backups.
 
 Send `If-None-Match: *` on creation without requiring an ETag. Use the WebDAV library to list metadata newest first. Download credentials only on selection. Accept only IDs from the current listing. Preserve legacy files at their original location and mark absent hostnames as unknown.
 
-Validate the chosen file and preview source, backup time, server modification time and account differences. On confirmation, reread it and compare the raw contents. Reject changes, deletion or read failure. Cancellation or failure leaves local state untouched. Success replaces the managed state, retaining local network and language. Do not merge accounts, write the CLI or re-upload automatically. Earlier uploads, queries and pending confirmations must never overwrite restored state. Historical credentials may have expired.
+Validate the chosen file and preview source, backup time, server modification time and account differences. On confirmation, reread it and compare the raw contents. Reject changes, deletion or read failure. Cancellation or failure leaves local state untouched. Success replaces the managed state, retaining local network, language and appearance settings. Do not merge accounts, write the CLI or re-upload automatically. Earlier uploads, queries and pending confirmations must never overwrite restored state. Historical credentials may have expired.
 
 ## Desktop and presentation
 
@@ -76,15 +76,15 @@ The title bar contains workspace navigation. Keep native window controls on macO
 
 Go resolves system and device language before starting the tray and provides both preference and effective locale to React. Apply changes after a successful write so the window, tray and notifications agree. Application errors can cross Wails as message keys and display parameters. Go and React share bilingual messages. Treat user data and external responses as literal text.
 
-Use one main window with **Accounts** and **Sessions** in the title bar and settings in a dialog. Accounts uses a table. Sessions places the list beside the details, switching between them at narrow widths. Preserve the account controller, subscriptions and drafts across workspace changes. Route search and refresh to the active workspace. Disable add-account shortcuts in Sessions.
+Use one main window with **Accounts** and **Sessions** in the title bar and settings in a dialog. Accounts uses a table. Sessions uses a resizable, collapsible list beside the details, switching between them at narrow widths. Preserve the account controller, subscriptions and drafts across workspace changes. Route search and refresh to the active workspace. Disable add-account shortcuts in Sessions.
 
-Use HeroUI and Tailwind with the system theme, clear spacing, neutral colors, small radii and restrained accents. Avoid decorative backgrounds, marketing copy, unnecessary animation, welcome panels, statistics cards and permanent instructions. Keep labels, progress, errors, empty states and confirmations short. Plans come from authentication or the service and cannot be edited manually.
+Use local shadcn/ui components, Radix, Tailwind and bundled Geist fonts. Default to the system appearance and support light and dark overrides. Use neutral surfaces, small radii and brief transitions that respect reduced motion. Avoid decorative backgrounds, marketing copy, unnecessary animation, welcome panels, statistics cards and permanent instructions. Keep labels, progress, errors, empty states and confirmations short. Plans come from authentication or the service and cannot be edited manually.
 
 General, Network, Backup and About share one draft and one save action. Write network, WebDAV and settings preferences together, preserving accounts, privacy and sorting. Apply routes and schedule backups only after success. Handle login items independently and identify partial saves. Neither tab switches nor state pushes replace drafts. Resolve unsaved changes before leaving or opening another confirmation flow.
 
 Privacy affects presentation, including email, workspaces, messages, restore and import/export previews and accessible labels. Routine successes update the view directly. Keep necessary feedback for copying, CLI restarts and redemption outcomes. Show background errors in place without duplicate popups. Show save and connection errors near the action. Never queue transient messages while hidden or erase failed input.
 
-Sessions prioritize conversation. Expand tools, summaries and metadata on demand. Search can switch to all events and reveal a match. Collapsing content cannot narrow search or hide unknown records and read issues permanently. Mask known identities in titles, projects, snippets, bodies, output and errors before highlighting. Render plain React text and `pre`. Arbitrary secrets may still appear.
+Conversation groups progress under each turn when a final answer exists. Keep progress visible for unfinished turns. Read activity, tool output and recorded patches on demand. Resolve patch paths as keys in the event, never as paths to open. Content matches open Activity. Collapsing content cannot narrow search or hide unknown records and read issues permanently. Mask known identities in titles, projects, snippets, bodies, output and errors before highlighting. Render Markdown without raw HTML, working links or remote resources. Use plain text for partial messages, highlights and tool output. Arbitrary secrets may still appear.
 
 Copy reads all necessary pages and fragments independently, includes read issues and applies current privacy rules before writing. Reject obsolete results. Resume commands use a valid recorded Codex UUID, never the internal file identifier. Derive success and failure only from explicit tool statuses. Preserve unknowns and missing models, dates or turns. Token counts cannot establish quota or cost.
 

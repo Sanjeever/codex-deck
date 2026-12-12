@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-Codex Deck 是管理 Codex CLI 多个 ChatGPT 账号、套餐额度和重置卡，以及只读浏览本地会话的桌面应用。使用 Go、Wails、React 和 HeroUI，主题跟随系统。
+Codex Deck 是一款桌面应用，用于切换 Codex CLI 的 ChatGPT 账号、查看套餐额度与重置卡，以及只读浏览本地会话。使用 Go、Wails、React 和 shadcn/ui。
 
 ![Codex Deck 账号列表与操作菜单](docs/screenshots/accounts.zh-CN.png)
 
@@ -14,10 +14,10 @@ Codex Deck 是管理 Codex CLI 多个 ChatGPT 账号、套餐额度和重置卡�
 - 查询与确认使用重置卡，结果未确定时沿用原请求重试。
 - WebDAV 自动备份、按设备选择历史快照与整体恢复。
 - 隐私模式、单实例、托盘额度与账号切换、可选开机自启动和低额度通知。
-- 支持简体中文和英文，默认跟随系统，可在“设置 → 常规”切换。
+- 在“设置 → 常规”切换中英文和深浅色主题，默认跟随系统。
 - 展示程序版本，检查正式版更新，确认后下载安装并重启。
 - 图形化配置 HTTP/HTTPS 代理，支持连接测试与保存后即时生效。
-- 本地会话搜索、项目与日期筛选、按轮次阅读、复制对话与恢复命令。
+- 按项目、日期、模型或会话类型筛选本地会话，支持全文搜索、按轮阅读、查看文件变更和复制恢复命令。
 
 ![在 Codex Deck 按轮次阅读本地会话](docs/screenshots/sessions.zh-CN.png)
 

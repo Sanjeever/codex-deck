@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Codex Deck is a desktop app for switching between ChatGPT accounts in Codex CLI, tracking usage limits and reset credits, and reading local sessions. Built with Go, Wails, React and HeroUI, it follows your system theme.
+Codex Deck is a desktop app for switching ChatGPT accounts in Codex CLI, tracking usage limits and reset credits, and reading local sessions. It uses Go, Wails, React and shadcn/ui.
 
 ![Accounts, remaining quota and the account menu](docs/screenshots/accounts.png)
 
@@ -14,10 +14,10 @@ Codex Deck is a desktop app for switching between ChatGPT accounts in Codex CLI,
 - Inspect reset credits, confirm redemption and retry the original request if the outcome is uncertain.
 - Back up to WebDAV and restore a historical snapshot from a specific device.
 - Hide identities, switch accounts from the tray and optionally start at login.
-- Follow the system language or choose English or Simplified Chinese in **Settings → General**.
+- Choose the language and appearance in **Settings → General**. Both follow the system by default.
 - Check for releases and review the notes before installing an update.
 - Configure and test HTTP and HTTPS proxies for Deck and the CLI.
-- Search local sessions, filter by project and date, read conversations by turn and copy resume commands.
+- Filter local sessions by project, date, model or agent. Search full text, read by turn, inspect recorded changes and copy resume commands.
 
 ![Session list and a conversation grouped by turn](docs/screenshots/sessions.png)
 
