@@ -57,7 +57,7 @@
   "DownloadUpdate": "下载安装包失败：HTTP {{value}}",
   "DuplicateAccount": "配置包含重复账号",
   "EventMissing": "事件未找到",
-  "EventUnavailable": "定位事件不可用，请选择全部事件或刷新",
+  "EventUnavailable": "找不到目标事件，请打开“活动”或刷新会话",
   "ExpiredRefresh": "刷新令牌已过期，请重新登录",
   "ExportAuth": "导出 auth.json",
   "ExportExpired": "账号认证已失效，请重新登录后导出",

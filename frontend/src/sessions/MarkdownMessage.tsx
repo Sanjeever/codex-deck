@@ -11,7 +11,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   return (
     <div className="session-code">
       <IconButton
-        label={t('sessions:code')}
+        label={t('sessions:copyCode')}
         onClick={() => void copyToClipboard(ref.current?.textContent ?? '', t('sessions:code'))}
       >
         <Copy />

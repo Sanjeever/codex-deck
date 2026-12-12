@@ -32,6 +32,28 @@ const props = {
 const safeText = (text: string) =>
   privateText(text, true, [{ email: 'test@example.test', account_id: 'workspace-secret' }]);
 
+it('活动类型使用本地化名称，图片路径保留隐私遮罩', () => {
+  const tool = { ...event, kind: 'tool', deferred: true, text: '', text_cursor: 0 };
+  const view = render(
+    <TimelineEvent
+      {...props}
+      safeText={safeText}
+      event={{ ...tool, action: 'Extension', name: 'web.search' }}
+    />,
+  );
+  expect(screen.getByText('网页搜索')).toBeTruthy();
+  view.rerender(
+    <TimelineEvent
+      {...props}
+      safeText={safeText}
+      event={{ ...tool, action: 'ImageView', name: 'test@example.test/chart.png' }}
+    />,
+  );
+  expect(screen.getByText(/查看图片.*chart\.png/)).toBeTruthy();
+  expect(view.container.textContent).not.toContain('test@example.test');
+  expect(readText).not.toHaveBeenCalled();
+});
+
 it('片段复制不读取全文，完整复制从起点拼接所有段并隐藏身份', async () => {
   readText
     .mockResolvedValueOnce({ text: '前段 test@example.test ', next_offset: 8192 })

@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { errorText, t } from '../i18n';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
 import { Copy } from 'lucide-react';
@@ -6,8 +6,48 @@ import { IconButton } from '../app/IconButton';
 import { backend, type SessionEvent } from '../bridge/api';
 import { copyToClipboard } from '../bridge/clipboard';
 import { Highlight, localTime } from './SessionText';
-import { errorText } from '../i18n';
 const MarkdownMessage = lazy(() => import('./MarkdownMessage'));
+
+function activityLabel(event: SessionEvent) {
+  if (event.kind === 'unknown') return t('sessions:unsupported');
+  const action = event.action === 'Extension' ? event.name : event.action;
+  switch (action) {
+    case 'ImageView':
+      return [t('sessions:viewImage'), event.name].filter(Boolean).join(' · ');
+    case 'web.search':
+    case 'WebSearch':
+    case 'web_search_call':
+    case 'web_search_end':
+      return t('sessions:webSearch');
+    case 'image_gen.generation':
+    case 'ImageGeneration':
+    case 'image_generation_call':
+    case 'image_generation_end':
+      return t('sessions:imageGeneration');
+    case 'tool_search_call':
+    case 'tool_search_output':
+      return t('sessions:toolSearch');
+    case 'clock.sleep':
+      return t('sessions:sleep');
+    case 'EnteredReviewMode':
+      return t('sessions:reviewStart');
+    case 'ExitedReviewMode':
+      return t('sessions:reviewEnd');
+    case 'sub_agent_activity':
+    case 'SubAgentActivity':
+      return t('sessions:agentActivity');
+    case 'thread_rolled_back':
+      return t('sessions:threadRollback');
+    case 'thread_goal_updated':
+      return t('sessions:goalUpdate');
+    case 'warning':
+      return t('sessions:warning');
+    case 'error':
+      return t('sessions:recordError');
+    default:
+      return event.name || t('sessions:tool');
+  }
+}
 
 export function TimelineEvent({
   event,
@@ -249,13 +289,7 @@ export function TimelineEvent({
             <span className="session-tool-chevron" aria-hidden="true">
               ›
             </span>
-            <span>
-              {safeText(
-                event.kind === 'unknown'
-                  ? t('sessions:unsupported')
-                  : event.name || t('sessions:tool'),
-              )}
-            </span>
+            <span>{safeText(activityLabel(event))}</span>
             <time>{localTime(event.time)}</time>
             {event.duration_ms != null && <span>{event.duration_ms} ms</span>}
             {event.exit_code != null && (

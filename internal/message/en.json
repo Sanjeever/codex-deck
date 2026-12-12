@@ -57,7 +57,7 @@
   "DownloadUpdate": "Download failed: HTTP {{value}}",
   "DuplicateAccount": "Configuration contains duplicate accounts",
   "EventMissing": "Event not found",
-  "EventUnavailable": "Event unavailable. Select all events or refresh.",
+  "EventUnavailable": "Event unavailable. Open Activity or refresh the session.",
   "ExpiredRefresh": "Refresh token expired. Sign in again.",
   "ExportAuth": "Export auth.json",
   "ExportExpired": "Account credentials expired. Sign in again to export.",

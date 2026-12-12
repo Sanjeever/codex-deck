@@ -445,7 +445,6 @@ export function SessionDetail({
                   aria-label={t('sessions:findInSession')}
                   value={findQuery}
                   onChange={(e) => setFindQuery(e.target.value)}
-
                   placeholder={t('sessions:findPlaceholder')}
                   autoComplete="off"
                   autoFocus
