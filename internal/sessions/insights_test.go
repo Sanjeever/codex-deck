@@ -67,3 +67,29 @@ func TestInsightsParentIsExplicitAndIssuesRemainVisible(t *testing.T) {
 		t.Fatal(report, err)
 	}
 }
+
+func TestInsightsSeparatesLocalDatesAndLateResponses(t *testing.T) {
+	s, root := newFixtureService(t)
+	first := row("turn_context", map[string]string{"turn_id": "first", "model": "alpha"}) + response("message", map[string]any{"role": "user", "content": "question"})
+	second := row("turn_context", map[string]string{"turn_id": "second", "model": "beta"}) + row("token_usage_record", map[string]any{"turn_id": "first", "usage": map[string]int{"total_tokens": 42}})
+	fixture(t, filepath.Join(root, "dates.jsonl"), meta("s", "/p")+first+strings.ReplaceAll(second, "2026-10-13", "2026-10-14"))
+	report, err := s.Insights(1)
+	if err != nil || len(report.Sessions) != 1 || len(report.Sessions[0].Hours) != 2 {
+		t.Fatal(report, err)
+	}
+	var requestDay, tokenDay string
+	for _, h := range report.Sessions[0].Hours {
+		if h.Model != "alpha" {
+			t.Fatal(h)
+		}
+		if h.Requests == 1 {
+			requestDay = h.Time[:10]
+		}
+		if h.Tokens != nil && *h.Tokens == 42 {
+			tokenDay = h.Time[:10]
+		}
+	}
+	if requestDay == "" || tokenDay == "" || requestDay == tokenDay {
+		t.Fatal(report)
+	}
+}

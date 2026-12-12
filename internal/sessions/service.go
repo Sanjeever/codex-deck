@@ -157,7 +157,7 @@ func (s *Service) load(ctx context.Context, path string, needDocument, preview, 
 		}
 		var metrics *collector
 		if insights {
-			metrics = &collector{seen: map[string]bool{}, buckets: map[[2]string]int{}, stats: SessionStats{Hours: []Hour{}}}
+			metrics = &collector{models: map[string]string{}, seen: map[string]bool{}, buckets: map[[2]string]int{}, stats: SessionStats{Hours: []Hour{}}}
 			read = func(ctx context.Context, f *os.File, file string) (*document, error) {
 				return catalogEntry(ctx, f, file, false, metrics)
 			}
@@ -183,9 +183,7 @@ func (s *Service) load(ctx context.Context, path string, needDocument, preview, 
 		d.summary.ID = id
 		e = &entry{path: path, info: info, summary: d.summary, issues: d.issues, preview: preview}
 		if metrics != nil {
-			stats := metrics.stats
-			stats.Session = d.summary
-			e.stats = &stats
+			e.stats = metrics.finish(d.summary)
 		}
 		if needDocument {
 			e.doc = d
@@ -411,7 +409,6 @@ func (s *Service) list(ctx context.Context, query ListQuery, report *Insights) (
 			continue
 		}
 		e := src.entry
-		revisions = append(revisions, e.summary.ID+e.revision)
 		if len(e.issues) > 0 {
 			page.Issues = append(page.Issues, e.issues[0])
 		}
@@ -419,6 +416,7 @@ func (s *Service) list(ctx context.Context, query ListQuery, report *Insights) (
 			report.Sessions = append(report.Sessions, *e.stats)
 			continue
 		}
+		revisions = append(revisions, e.summary.ID+e.revision)
 		for _, model := range e.summary.Models {
 			if !contains(page.Models, model) {
 				page.Models = append(page.Models, model)

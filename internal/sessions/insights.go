@@ -40,20 +40,37 @@ func (s *Service) Insights(requestID uint64) (Insights, error) {
 
 // 仅保留按小时和模型分组的计数。调用参数、命令输出和补丁无需解码。
 type metricPayload struct {
-	Type, Model, Name string
-	CallID            string `json:"call_id"`
-	ResponseID        string `json:"response_id"`
-	Usage             *struct {
+	Type, Model, Name, Role string
+	TurnID                  string `json:"turn_id"`
+	CallID                  string `json:"call_id"`
+	ResponseID              string `json:"response_id"`
+	Usage                   *struct {
 		Total *int64 `json:"total_tokens"`
 	} `json:"usage"`
 	Item *struct{ Type, ID, Kind, Tool string }
 }
 
 type collector struct {
-	stats   SessionStats
-	model   string
-	buckets map[[2]string]int
-	seen    map[string]bool
+	stats     SessionStats
+	model     string
+	models    map[string]string
+	fallback  []requestStamp
+	canonical bool
+	buckets   map[[2]string]int
+	seen      map[string]bool
+}
+
+type requestStamp struct{ time, model string }
+
+func (c *collector) finish(session Summary) *SessionStats {
+	if !c.canonical && !session.Subagent {
+		for _, event := range c.fallback {
+			c.record(event.time, event.model, true, nil, "")
+		}
+	}
+	stats := c.stats
+	stats.Session = session
+	return &stats
 }
 
 func (c *collector) source(raw json.RawMessage) {
@@ -80,6 +97,9 @@ func (c *collector) observe(typ, stamp string, p *metricPayload) {
 	switch typ {
 	case "turn_context":
 		c.model = p.Model
+		if p.TurnID != "" {
+			c.models[p.TurnID] = p.Model
+		}
 		return
 	case "token_usage_record":
 		if p.Usage == nil || p.Usage.Total == nil || *p.Usage.Total < 0 || c.duplicate("response", p.ResponseID) {
@@ -88,6 +108,10 @@ func (c *collector) observe(typ, stamp string, p *metricPayload) {
 		total = p.Usage.Total
 	case "response_item":
 		switch p.Type {
+		case "message":
+			if !c.canonical && p.Role == "user" {
+				c.fallback = append(c.fallback, requestStamp{stamp, c.model})
+			}
 		case "function_call", "custom_tool_call", "local_shell_call":
 			if c.duplicate("call", p.CallID) {
 				return
@@ -99,11 +123,14 @@ func (c *collector) observe(typ, stamp string, p *metricPayload) {
 		}
 	case "event_msg":
 		request = p.Type == "user_message"
+		if (p.Type == "web_search_end" || p.Type == "image_generation_end") && !c.duplicate("call", p.CallID) {
+			tool = p.Type
+		}
 		if p.Type == "item_completed" && p.Item != nil {
 			item := p.Item
 			switch item.Type {
 			case "UserMessage":
-				request = true
+				request = !c.duplicate("request", item.ID)
 			case "CommandExecution", "FileChange", "ImageView", "WebSearch", "ImageGeneration", "McpToolCall", "DynamicToolCall", "CollabAgentToolCall", "Extension":
 				if c.duplicate("call", item.ID) {
 					return
@@ -120,18 +147,29 @@ func (c *collector) observe(typ, stamp string, p *metricPayload) {
 	if tool == "" && !request && total == nil {
 		return
 	}
+	if request {
+		c.canonical = true
+		c.fallback = nil
+	}
+	model := c.model
+	if p.TurnID != "" {
+		model = c.models[p.TurnID]
+	}
+	c.record(stamp, model, request, total, tool)
+}
+func (c *collector) record(stamp, model string, request bool, total *int64, tool string) {
 	ts, err := time.Parse(time.RFC3339Nano, stamp)
 	if err != nil {
 		c.stats.Undated++
 		return
 	}
 	hour := ts.Local().Format("2006-01-02T15:00:00Z07:00")
-	key := [2]string{hour, c.model}
+	key := [2]string{hour, model}
 	index, exists := c.buckets[key]
 	if !exists {
 		index = len(c.stats.Hours)
 		c.buckets[key] = index
-		c.stats.Hours = append(c.stats.Hours, Hour{Time: hour, Model: c.model})
+		c.stats.Hours = append(c.stats.Hours, Hour{Time: hour, Model: model})
 	}
 	bucket := &c.stats.Hours[index]
 	if request {
