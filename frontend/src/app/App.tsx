@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dropdown, Spinner } from '@heroui/react';
+import { Button, Spinner } from '@heroui/react';
 import { privateText } from '../accounts/accounts';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { useDeckController } from './useDeckController';
@@ -118,41 +118,6 @@ export default function App() {
               />
             )}
           </Button>
-          {workspace === 'accounts' && (
-            <div className="flex items-center gap-1">
-              {!!state?.accounts.length && (
-                <Button
-                  size="sm"
-                  aria-keyshortcuts="Control+n Meta+n"
-                  isDisabled={!!busy}
-                  onPress={() => void login()}
-                >
-                  <span title={t('common:addShortcut')}>{t('accounts:addAccount')}</span>
-                </Button>
-              )}
-              <Dropdown>
-                <Dropdown.Trigger
-                  aria-label={t('common:addMethods')}
-                  isDisabled={!!busy || !state}
-                  className="row-menu"
-                >
-                  {!state?.accounts.length && t('common:import')}▾
-                </Dropdown.Trigger>
-                <Dropdown.Popover>
-                  <Dropdown.Menu
-                    aria-label={t('common:addMethods')}
-                    onAction={(key) => {
-                      if (key === 'import') importAuth();
-                      else void login();
-                    }}
-                  >
-                    <Dropdown.Item id="login">{t('common:browserLogin')}</Dropdown.Item>
-                    <Dropdown.Item id="import">{t('common:importAuth')}</Dropdown.Item>
-                  </Dropdown.Menu>
-                </Dropdown.Popover>
-              </Dropdown>
-            </div>
-          )}
         </div>
       </header>
       <Notifications state={state} />
@@ -225,6 +190,7 @@ export default function App() {
             onSort={(sort) => savePreferences({ ...state.preferences, sort })}
             onAction={menu}
             onAdd={() => void login()}
+            onImport={importAuth}
           />
         </div>
       )}

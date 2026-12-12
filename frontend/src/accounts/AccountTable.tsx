@@ -30,6 +30,7 @@ interface AccountTableProps {
   onSort: (value: string) => void;
   onAction: (action: string, account: Account) => void;
   onAdd: () => void;
+  onImport: () => void;
 }
 
 export function AccountTable({
@@ -44,6 +45,7 @@ export function AccountTable({
   onSort,
   onAction,
   onAdd,
+  onImport,
 }: AccountTableProps) {
   const [now, setNow] = useState(Date.now);
   const [filter, setFilter] = useState<AccountFilter>('all');
@@ -58,14 +60,32 @@ export function AccountTable({
   }, []);
   const threshold = lowQuotaThreshold(configuredThreshold);
   const visible = visibleAccounts(accounts, query, sort, now, filter, privacy, threshold);
-  if (accounts.length === 0)
-    return (
-      <div className="empty-state">
-        <Button aria-keyshortcuts="Control+n Meta+n" isDisabled={!!busy} onPress={onAdd}>
-          {t('accounts:addAccount')}
-        </Button>
-      </div>
-    );
+  const addAccount = (
+    <div className="flex items-center gap-1">
+      <Button size="sm" aria-keyshortcuts="Control+n Meta+n" isDisabled={!!busy} onPress={onAdd}>
+        <span title={t('common:addShortcut')}>{t('accounts:addAccount')}</span>
+      </Button>
+      <Dropdown>
+        <Dropdown.Trigger
+          aria-label={t('common:addMethods')}
+          isDisabled={!!busy}
+          className="row-menu"
+        >
+          {!accounts.length && t('common:import')}▾
+        </Dropdown.Trigger>
+        <Dropdown.Popover>
+          <Dropdown.Menu
+            aria-label={t('common:addMethods')}
+            onAction={(key) => (key === 'import' ? onImport() : onAdd())}
+          >
+            <Dropdown.Item id="login">{t('common:browserLogin')}</Dropdown.Item>
+            <Dropdown.Item id="import">{t('common:importAuth')}</Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    </div>
+  );
+  if (accounts.length === 0) return <div className="empty-state">{addAccount}</div>;
   return (
     <>
       <div className="account-toolbar">
@@ -139,6 +159,7 @@ export function AccountTable({
               </Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown>
+          {addAccount}
         </div>
       </div>
       {visible.length === 0 && (

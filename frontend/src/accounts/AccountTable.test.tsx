@@ -26,6 +26,7 @@ it('表格警示与筛选随低额度阈值变化，关闭通知不影响判断'
     onSort: vi.fn(),
     onAction: vi.fn(),
     onAdd: vi.fn(),
+    onImport: vi.fn(),
   };
   const view = render(<AccountTable {...props} lowQuotaThreshold={20} />);
   expect(screen.getByRole('meter', { name: '5H 剩余，额度偏低' })).toBeTruthy();
@@ -54,6 +55,7 @@ it('筛选账号、清除无结果筛选，并将窗口排序交给偏好保存'
       onSort={onSort}
       onAction={vi.fn()}
       onAdd={vi.fn()}
+      onImport={vi.fn()}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: '账号筛选' }));
