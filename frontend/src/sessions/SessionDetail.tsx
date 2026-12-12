@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Ellipsis,
   Info,
+  ChartNoAxesColumn,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -25,6 +26,7 @@ import { backend, type SessionMatchPage, type SessionSummary } from '../bridge/a
 import { groupBy, localDate, localTime, projectLabel, ReadIssues } from './SessionText';
 import { TimelineEvents } from './TimelineEvents';
 import { Changes } from './Changes';
+import { TurnMap } from './TurnMap';
 import { copyToClipboard } from '../bridge/clipboard';
 import { readConversation } from './conversation';
 import { nextSessionRequest, type SessionBrowserController } from './useSessionBrowser';
@@ -46,6 +48,7 @@ export function SessionDetail({
   const [findQuery, setFindQuery] = useState('');
   const [showFind, setShowFind] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [matches, setMatches] = useState<SessionMatchPage | null>(null);
   const [findError, setFindError] = useState('');
   const [finding, setFinding] = useState(false);
@@ -377,6 +380,15 @@ export function SessionDetail({
               ))}
             </div>
             <div className="session-detail-actions">
+              <IconButton
+                label={t('sessions:map')}
+                aria-pressed={showMap}
+                disabled={!page?.turns.length}
+                variant={showMap ? 'secondary' : 'ghost'}
+                onClick={() => setShowMap(!showMap)}
+              >
+                <ChartNoAxesColumn />
+              </IconButton>
               {(b.filter === 'all' || b.filter === 'error') && (
                 <>
                   <Button
@@ -513,6 +525,19 @@ export function SessionDetail({
               )}
             </div>
           )}
+          {showMap && page?.turns.length ? (
+            <TurnMap
+              turns={page.turns}
+              matches={matches?.matches ?? []}
+              current={b.focusEventID}
+              jump={b.jumpTurn}
+              open={(match) => {
+                setMatchIndex(matches!.matches.indexOf(match));
+                b.jump(match);
+              }}
+              safeText={safeText}
+            />
+          ) : null}
           <div className="session-timeline" key={id + b.filter}>
             {copying && (
               <p role="status" className="session-loading">

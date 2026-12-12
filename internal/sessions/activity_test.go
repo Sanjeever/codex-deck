@@ -35,7 +35,7 @@ func TestActivityProjectionAndLazyChanges(t *testing.T) {
 	if err != nil || len(d.Issues) != 0 || len(d.Events) != 5 || d.Events[1].Text != "answer" || d.Events[3].Text != "interrupted" || d.Session.Tokens == nil || *d.Session.Tokens != 14 || d.Session.Failures != 2 {
 		t.Fatalf("chat: %+v %v", d, err)
 	}
-	if d.Turns[1].Activities != 0 || d.Turns[0].Activities != 5 {
+	if d.Turns[1].Activities != 0 || d.Turns[0].Activities != 5 || d.Turns[0].Changes != 2 || d.Turns[0].Preview != "request" {
 		t.Fatalf("unexpected activity counts: %+v", d.Turns)
 	}
 	process, err := s.Read(ReadQuery{ID: q.ID, Filter: "process", Turn: 1, Lazy: true})
@@ -61,5 +61,17 @@ func TestUnknownItemsReportTheirSubtypeOnce(t *testing.T) {
 	d, _ := parseFixture(t, meta("s", "/p")+strings.Repeat(row("event_msg", map[string]any{"type": "item_completed", "item": map[string]string{"type": "Future"}}), 15))
 	if len(d.issues) != 1 || d.issues[0].Count != 15 || !strings.Contains(d.issues[0].Message, "Future") || len(d.events) != 15 {
 		t.Fatal(d.issues)
+	}
+}
+
+func TestTurnInputUsesLastRecordedResponse(t *testing.T) {
+	data := meta("s", "/p") + row("turn_context", map[string]string{"turn_id": "a", "model": "m"}) + user("first")
+	for _, input := range []int{15, 7} {
+		data += row("token_usage_record", map[string]any{"turn_id": "a", "usage": map[string]int{"input_tokens": input}, "thread_token_usage": map[string]int{"total_tokens": 100}})
+	}
+	data += row("turn_context", map[string]string{"turn_id": "b"}) + user("second") + row("token_usage_record", map[string]any{"thread_token_usage": map[string]int{"total_tokens": 120}})
+	d, _ := parseFixture(t, data)
+	if len(d.turns) != 2 || d.turns[0].Model != "m" || d.turns[0].InputTokens == nil || *d.turns[0].InputTokens != 7 || d.turns[1].InputTokens != nil {
+		t.Fatal(d.turns)
 	}
 }

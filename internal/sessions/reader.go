@@ -160,6 +160,7 @@ type rolloutBuilder struct {
 	turnIDs      map[string]int
 	turn         int
 	activeTurnID string
+	model        string
 	lastMessages map[string]messageIdentity
 	search       string
 	matches      map[int64]Match
@@ -287,6 +288,17 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 		var usage struct {
 			Total *int64 `json:"total_tokens"`
 		}
+		var response struct {
+			Input *int64 `json:"input_tokens"`
+		}
+		// 每轮取最后一次响应的输入量，不把线程累计量当作上下文。
+		number := b.turn
+		if id := str(p, "turn_id"); id != "" {
+			number = b.turnIDs[id]
+		}
+		if b.index && number > 0 && number <= len(d.turns) && json.Unmarshal(p["usage"], &response) == nil && response.Input != nil && *response.Input >= 0 {
+			d.turns[number-1].InputTokens = response.Input
+		}
 		if json.Unmarshal(p["thread_token_usage"], &usage) == nil && usage.Total != nil {
 			d.summary.Tokens = usage.Total
 		}
@@ -304,6 +316,7 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 		}
 		return
 	case "turn_context":
+		b.model = str(p, "model")
 		if model := str(p, "model"); model != "" && !contains(d.summary.Models, model) {
 			d.summary.Models = append(d.summary.Models, model)
 		}
@@ -392,7 +405,12 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 	}
 	id := "line-" + strconv.FormatInt(ref.offset, 10)
 	if b.turn > 0 && (len(d.turns) == 0 || d.turns[len(d.turns)-1].Number != b.turn) {
-		d.turns = append(d.turns, Turn{Number: b.turn, EventID: id})
+		turn := Turn{Number: b.turn, EventID: id}
+		if b.index && kind == "user" {
+			turn.Preview = excerpt(text, "", 72)
+			turn.Model = b.model
+		}
+		d.turns = append(d.turns, turn)
 	}
 	if kind == "tool" && !output {
 		d.summary.ToolCount++

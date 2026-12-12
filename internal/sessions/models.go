@@ -47,11 +47,16 @@ type Event struct {
 }
 
 type Turn struct {
-	Activities int    `json:"activities,omitempty"`
-	Failed     int    `json:"failed,omitempty"`
-	Final      bool   `json:"final,omitempty"`
-	Number     int    `json:"number"`
-	EventID    string `json:"event_id"`
+	Preview     string `json:"preview,omitempty"`
+	Changes     int    `json:"changes,omitempty"`
+	Compactions int    `json:"compactions,omitempty"`
+	InputTokens *int64 `json:"input_tokens,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Activities  int    `json:"activities,omitempty"`
+	Failed      int    `json:"failed,omitempty"`
+	Final       bool   `json:"final,omitempty"`
+	Number      int    `json:"number"`
+	EventID     string `json:"event_id"`
 }
 
 type ListQuery struct {

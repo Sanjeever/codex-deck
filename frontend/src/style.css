@@ -41,6 +41,8 @@
 }
 
 :root {
+  --chart-green: oklch(0.61 0.12 163);
+  --chart-blue: oklch(0.6 0.13 252);
   --background: #fafafa;
   --surface: #fff;
   --foreground: #171717;

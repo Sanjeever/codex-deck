@@ -1,4 +1,8 @@
 {
+  "map": "Turn map",
+  "changeCount": "{{count}} file changes",
+  "matchTurn": "Search match",
+  "inputs": "Input tokens · last response per turn",
   "viewImage": "View image",
   "webSearch": "Web search",
   "imageGeneration": "Generate image",

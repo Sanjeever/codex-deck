@@ -445,6 +445,27 @@ it('输入期间和快速切换会话时丢弃过期结果', async () => {
   expect(screen.queryByText('过期正文')).toBeNull();
 });
 
+it('轮次地图使用完整轮次索引跳转并隐藏预览中的身份', async () => {
+  const page = detailPage();
+  Object.assign(page.turns[1], {
+    preview: 'test@example.test',
+    failed: 1,
+    changes: 1,
+    input_tokens: 185,
+  });
+  api.ReadSession.mockResolvedValue(page);
+  render(<Harness privacy />);
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: '轮次地图' }));
+  const map = screen.getByRole('region', { name: '轮次地图' });
+  expect(map.outerHTML).not.toContain('test@example.test');
+  fireEvent.click(within(map).getByRole('button', { name: /第 2 轮.*185/ }));
+  await flush();
+  expect(api.ReadSession.mock.calls.at(-1)?.[0].event_id).toBe('later');
+});
+
 it('会话内查找和轮次跳转可读取尚未展示的事件及长输出匹配片段', async () => {
   api.FindSessionMatches.mockResolvedValue({
     matches: [{ event_id: 'later', turn: 2, snippet: 'long needle', text_offset: 9000 }],

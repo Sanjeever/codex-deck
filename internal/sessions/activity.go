@@ -108,13 +108,18 @@ func (d *document) summarizeActivity() {
 		if e.Status == "error" {
 			d.summary.Failures++
 		}
-		if e.Action == "ContextCompaction" || e.Action == "context_compaction" || e.Action == "compaction" || e.Action == "compacted" {
+		compaction := e.Action == "ContextCompaction" || e.Action == "context_compaction" || e.Action == "compaction" || e.Action == "compacted"
+		if compaction {
 			d.summary.Compactions++
 		}
 		if e.Turn <= 0 || e.Turn > len(d.turns) {
 			continue
 		}
 		t := &d.turns[e.Turn-1]
+		t.Changes += len(e.Changes)
+		if compaction {
+			t.Compactions++
+		}
 		if e.Kind == "assistant" && e.Phase == "final_answer" {
 			t.Final = true
 		}

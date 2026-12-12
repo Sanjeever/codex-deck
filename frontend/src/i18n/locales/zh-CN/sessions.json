@@ -1,4 +1,8 @@
 {
+  "map": "轮次地图",
+  "changeCount": "{{count}} 次文件变更",
+  "matchTurn": "搜索命中",
+  "inputs": "输入 Token · 每轮最后一次响应",
   "viewImage": "查看图片",
   "webSearch": "网页搜索",
   "imageGeneration": "生成图片",

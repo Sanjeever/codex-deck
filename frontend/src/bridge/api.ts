@@ -290,6 +290,11 @@ export interface SessionEvent {
   text_cursor: number;
 }
 export interface SessionTurn {
+  preview?: string;
+  changes?: number;
+  compactions?: number;
+  input_tokens?: number;
+  model?: string;
   activities?: number;
   failed?: number;
   final?: boolean;
