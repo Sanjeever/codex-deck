@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, renderHook} from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {useAutoRefresh} from './useAutoRefresh';
@@ -8,7 +9,7 @@ const wake = vi.fn(async () => {});
 beforeEach(() => {
   vi.useFakeTimers();
   setPaused.mockReset(); wake.mockReset();
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: setPaused, WakeAutomatic: wake}}});
+  stubBackend({SetAutomaticPaused: setPaused, WakeAutomatic: wake});
 });
 afterEach(() => {cleanup(); vi.unstubAllGlobals(); vi.useRealTimers()});
 

@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {toast} from '@heroui/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -23,7 +24,7 @@ function setup(initial = createState(), variables: CLIProxyState['variables'] = 
     SaveConfiguration: vi.fn(async (config: Configuration): Promise<ConfigurationSaveResult> => {state = {...state, network: config.network, settings: config.settings, preferences: {...state.preferences, ...config.preferences}}; return {configuration: config, section: '', error: ''}}),
     Backup: vi.fn(async () => {}), CheckUpdate: vi.fn(async () => {}),
   };
-  vi.stubGlobal('go', {main: {App: api}});
+  stubBackend(api);
   vi.stubGlobal('runtime', {EventsOnMultiple: (event: string, callback: (value: State) => void) => {if (event === 'deck:state') update = callback; return () => {}}});
   render(<App />);
   return {api, push: (patch: Partial<State>) => update({...state, ...patch})};

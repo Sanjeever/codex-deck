@@ -1,8 +1,7 @@
-package main
+package app
 
 import (
 	"context"
-	"embed"
 	"fmt"
 	"runtime"
 	"time"
@@ -12,15 +11,12 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-//go:embed build/appicon.png build/tray.ico
-var trayIcons embed.FS
-
 func (a *App) startTray() (func(), error) {
 	name := "build/appicon.png"
 	if runtime.GOOS == "windows" {
 		name = "build/tray.ico"
 	}
-	icon, err := trayIcons.ReadFile(name)
+	icon, err := a.icons.ReadFile(name)
 	if err != nil {
 		return nil, err
 	}

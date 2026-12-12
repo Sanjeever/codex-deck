@@ -1,8 +1,9 @@
-package main
+package app
 
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,6 +18,8 @@ import (
 )
 
 type App struct {
+	build              BuildInfo
+	icons              fs.ReadFileFS
 	updater            *update.Manager
 	updateFailure      string
 	updateInstalling   bool
@@ -60,7 +63,7 @@ func (a *App) startup(ctx context.Context) {
 	a.service, a.err = deck.NewService(ctx, filepath.Join(home, ".codex-deck.json"), cliHome)
 	if a.err == nil {
 		a.service.SetNotifier(a.notifyLowQuota)
-		a.updater = update.New(currentBuild().Version, func() { runtime.EventsEmit(ctx, "deck:state", a.viewState(a.service.GetState())) })
+		a.updater = update.New(a.build.Version, func() { runtime.EventsEmit(ctx, "deck:state", a.viewState(a.service.GetState())) })
 		a.updater.Client.Transport = a.service.HTTP
 		a.service.SetOnChange(func(state deck.State) {
 			a.invalidateTray()
@@ -150,7 +153,7 @@ func (a *App) viewState(state deck.State) AppState {
 		Backup:         state.Backup,
 		NextRefreshAt:  state.NextRefreshAt,
 		AutoRefreshing: state.AutoRefreshing,
-		BuildInfo:      currentBuild(),
+		BuildInfo:      a.build,
 	}
 	if a.updater != nil {
 		result.Update = a.updater.State()
@@ -183,7 +186,7 @@ func (a *App) InstallUpdate() error {
 	if _, err := a.backend(); err != nil {
 		return err
 	}
-	if currentBuild().Development {
+	if a.build.Development {
 		return fmt.Errorf("开发版不能自动安装更新")
 	}
 	go func() {
@@ -208,7 +211,7 @@ func (a *App) CancelUpdate() {
 	}
 }
 func (a *App) startUpdateChecks() {
-	if currentBuild().Development {
+	if a.build.Development {
 		return
 	}
 	go func() {

@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {toast} from '@heroui/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -10,7 +11,7 @@ beforeEach(() => {
   writeText = vi.fn(async () => {});
   readText = vi.fn();
   Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
-  vi.stubGlobal('go', {main: {App: {ReadSessionText: readText}}});
+  stubBackend({ReadSessionText: readText});
 });
 afterEach(() => {cleanup(); toast.clear(); Reflect.deleteProperty(navigator, 'clipboard')});
 

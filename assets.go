@@ -1,11 +1,19 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"runtime/debug"
 	"strings"
+
+	"codex-deck/internal/app"
 )
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+//go:embed build/appicon.png build/tray.ico
+var trayIcons embed.FS
 
 //go:embed frontend/package.json
 var packageInfo []byte
@@ -13,13 +21,7 @@ var packageInfo []byte
 var buildCommit string
 var releaseBuild string
 
-type BuildInfo struct {
-	Version     string `json:"version"`
-	Commit      string `json:"commit"`
-	Development bool   `json:"development"`
-}
-
-func currentBuild() BuildInfo {
+func currentBuild() app.BuildInfo {
 	var pkg struct {
 		Version string `json:"version"`
 	}
@@ -36,5 +38,5 @@ func currentBuild() BuildInfo {
 			}
 		}
 	}
-	return BuildInfo{Version: pkg.Version, Commit: strings.TrimSpace(commit), Development: releaseBuild != "true"}
+	return app.BuildInfo{Version: pkg.Version, Commit: strings.TrimSpace(commit), Development: releaseBuild != "true"}
 }

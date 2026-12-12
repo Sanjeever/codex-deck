@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {toast} from '@heroui/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -21,7 +22,7 @@ it.each([false, true])('导入新账号直接更新列表，取消文件选择�
     return preview;
   });
   const ConfirmAuthImport = vi.fn();
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth, ConfirmAuthImport}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth, ConfirmAuthImport});
   render(<App />); await act(async () => {});
   await chooseImport();
   expect(ImportAuth).toHaveBeenCalledTimes(1);
@@ -35,7 +36,7 @@ it('相同凭据导入直接结束，不要求确认或显示成功通知', asyn
   const account = createAccount(); const state = createState({accounts: [account]});
   const preview = {id: 'unchanged-preview', email: account.email, account_id: account.account_id, alias: '', existing: true, unchanged: true};
   const ConfirmAuthImport = vi.fn();
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth: vi.fn(async () => preview), ConfirmAuthImport}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth: vi.fn(async () => preview), ConfirmAuthImport});
   render(<App />); await act(async () => {});
   await chooseImport();
   expect(ConfirmAuthImport).not.toHaveBeenCalled();
@@ -49,7 +50,7 @@ it('重复账号需要确认，失败保留确认界面，隐私模式隐藏身�
   const state = createState({accounts: [account]}); state.preferences.privacy = true;
   const preview = {id: 'private-preview', email: account.email, account_id: account.account_id, alias: '', existing: true};
   const ConfirmAuthImport = vi.fn().mockRejectedValueOnce(new Error('导入凭据早于已保存凭据')).mockResolvedValue(undefined);
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth: vi.fn(async () => preview), ConfirmAuthImport}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth: vi.fn(async () => preview), ConfirmAuthImport});
   render(<App />); await act(async () => {});
   await chooseImport();
   expect(screen.getByRole('heading', {name: '更新账号凭据'})).toBeTruthy();
@@ -69,7 +70,7 @@ it('关闭重复账号确认时清理待导入凭据', async () => {
   const state = createState();
   const preview = {id: 'preview', email: 'import@example.test', account_id: 'workspace', alias: '', existing: true};
   const CancelAuthImport = vi.fn(async () => {}); const ConfirmAuthImport = vi.fn();
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth: vi.fn(async () => preview), CancelAuthImport, ConfirmAuthImport}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ImportAuth: vi.fn(async () => preview), CancelAuthImport, ConfirmAuthImport});
   render(<App />); await act(async () => {});
   await chooseImport(); await press('取消');
   expect(CancelAuthImport).toHaveBeenCalledTimes(1);
@@ -80,7 +81,7 @@ it('关闭重复账号确认时清理待导入凭据', async () => {
 it('导出先提示凭据风险，保存取消与失败保留对话框，成功后关闭', async () => {
   const account = createAccount(); const state = createState({accounts: [account]});
   const ExportAuth = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('目录不可写')).mockResolvedValue(true);
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ExportAuth}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), ExportAuth});
   render(<App />); await act(async () => {});
   await press('account@example.test 操作'); await press('导出 auth.json', 'menuitem');
   expect(screen.getByText('文件包含登录凭据，请勿公开分享。')).toBeTruthy();

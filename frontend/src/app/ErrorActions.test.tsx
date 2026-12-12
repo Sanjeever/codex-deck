@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {toast} from '@heroui/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -13,7 +14,7 @@ it('错误详情与复制遵循隐私模式，重试只请求对应账号', asyn
   const refresh = vi.fn(async () => {});
   const writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
-  vi.stubGlobal('go', {main: {App: {GetState: vi.fn(async () => state), SetAutomaticPaused: vi.fn(async () => {}), RefreshAccount: refresh}}});
+  stubBackend({GetState: vi.fn(async () => state), SetAutomaticPaused: vi.fn(async () => {}), RefreshAccount: refresh});
   render(<App />);
   await act(async () => {});
   fireEvent.click(screen.getByText('用量查询失败'));
@@ -27,7 +28,7 @@ it('错误详情与复制遵循隐私模式，重试只请求对应账号', asyn
 
 it('备份处理入口直接打开备份设置', async () => {
   const state = createState({backup: {busy: false, error: '上传失败', at: null}});
-  vi.stubGlobal('go', {main: {App: {GetState: vi.fn(async () => state), SetAutomaticPaused: vi.fn(async () => {}), GetAutoStart: vi.fn(async () => false)}}});
+  stubBackend({GetState: vi.fn(async () => state), SetAutomaticPaused: vi.fn(async () => {}), GetAutoStart: vi.fn(async () => false)});
   render(<App />);
   await act(async () => {});
   await act(async () => {fireEvent.click(screen.getByRole('button', {name: '备份失败 · 查看'}))});

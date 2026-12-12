@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -34,7 +34,7 @@ func TestAppStatePreservesJSONContract(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			app := &App{updateFailure: "更新失败"}
+			app := &App{updateFailure: "更新失败", build: BuildInfo{Version: "1.0.0", Development: true}}
 			got, err := json.Marshal(app.viewState(test.state))
 			if err != nil {
 				t.Fatal(err)
@@ -45,7 +45,7 @@ func TestAppStatePreservesJSONContract(t *testing.T) {
 				TrayBusy  string       `json:"tray_busy"`
 				BuildInfo BuildInfo    `json:"build_info"`
 				Update    update.State `json:"update"`
-			}{test.state, "", currentBuild(), update.State{Error: "更新失败"}})
+			}{test.state, "", app.build, update.State{Error: "更新失败"}})
 			if err != nil {
 				t.Fatal(err)
 			}

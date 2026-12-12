@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {toast} from '@heroui/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -26,7 +27,7 @@ function setup(initial = createState()) {
     TestNetwork: vi.fn(async (_config: NetworkConfig) => {}), SaveConfiguration,
     Backup: vi.fn(async () => {}), CheckUpdate: vi.fn(async () => {}),
   };
-  vi.stubGlobal('go', {main: {App: api}});
+  stubBackend(api);
   vi.stubGlobal('runtime', {EventsOnMultiple: (event: string, callback: (value: State) => void) => {if (event === 'deck:state') update = callback; return () => {}}});
   render(<App />);
   return {api, push: (value: Partial<State>) => update({...state, ...value}), state: () => state};

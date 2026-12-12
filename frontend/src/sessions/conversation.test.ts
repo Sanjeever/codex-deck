@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {beforeEach, expect, it, vi} from 'vitest';
 import type {SessionReadPage} from '../bridge/api';
 import {readConversation} from './conversation';
@@ -6,7 +7,7 @@ const read = vi.fn();
 const text = vi.fn();
 const page = (overrides: Partial<SessionReadPage> = {}): SessionReadPage => ({session: {id: 'file-id', title: '真实请求', project: '/project', models: [], turn_count: 2, tool_count: 0}, revision: 'r1', turns: [], events: [], next_cursor: '', issues: [], ...overrides});
 const event = (id: string, turn: number, kind: string, text: string, text_cursor = 0) => ({id, turn, kind, text, text_cursor});
-beforeEach(() => {read.mockReset(); text.mockReset(); vi.stubGlobal('go', {main: {App: {ReadSession: read, ReadSessionText: text}}})});
+beforeEach(() => {read.mockReset(); text.mockReset(); stubBackend({ReadSession: read, ReadSessionText: text})});
 
 it('复制对话读取后续事件和长文本，保留轮次与读取问题', async () => {
   read.mockResolvedValueOnce(page({events: [event('u1', 1, 'user', '请求')], next_cursor: 'next', issues: [{file: 'rollout.jsonl', line: 3, message: '未知事件'}]}));

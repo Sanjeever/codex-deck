@@ -10,7 +10,7 @@
 | React 等前端依赖、pnpm 版本、前端命令 | [`frontend/package.json`](../frontend/package.json)、`pnpm-lock.yaml` |
 | 发布使用的 Node 版本、平台和系统依赖 | [发布工作流](../.github/workflows/release.yml) |
 | 开发与构建命令、Wails CLI | [`package.json`](../package.json)、[`scripts/wails.mjs`](../scripts/wails.mjs)、[`wails.json`](../wails.json) |
-| 程序版本与系统版本信息同步 | [`scripts/version.mjs`](../scripts/version.mjs)、[`version.go`](../version.go) |
+| 程序版本与系统版本信息同步 | [`scripts/version.mjs`](../scripts/version.mjs)、[`assets.go`](../assets.go) |
 
 安装 Go、Node、配置指定 pnpm，以及对应平台原生依赖。平台要求见 [Wails 安装文档](https://wails.io/docs/gettingstarted/installation/)。macOS 构建需要 Xcode Command Line Tools；Linux 需要 C 工具链、GTK 与匹配的 WebKitGTK；Windows 运行需要 WebView2。
 
@@ -61,7 +61,7 @@ Go 测试使用临时目录、本地签发令牌和本地 HTTP 服务；前端�
 
 ```sh
 go test ./internal/sessions
-go test . -run TestSessionBindingsIndependentOfAccounts
+go test ./internal/app -run TestSessionBindingsIndependentOfAccounts
 pnpm --dir frontend test src/sessions/SessionBrowser.test.tsx src/app/App.test.tsx src/app/useKeyboardShortcuts.test.tsx
 ```
 

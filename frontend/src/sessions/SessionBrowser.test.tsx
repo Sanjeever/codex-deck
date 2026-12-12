@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {privateText} from '../accounts/accounts';
@@ -19,7 +20,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   Object.defineProperty(Element.prototype, 'scrollIntoView', {configurable: true, value: vi.fn()});
   api = {CancelSessionRequest: vi.fn(async () => {}), ListSessions: vi.fn(async () => listPage()), ReadSession: vi.fn(async query => detailPage(query.id)), FindSessionMatches: vi.fn(async () => ({matches: [], next_cursor: '', issues: []})), ReadSessionText: vi.fn(async () => ({text: '下一段真实输出', next_offset: 0}))};
-  vi.stubGlobal('go', {main: {App: api}});
+  stubBackend(api);
 });
 afterEach(() => {cleanup(); vi.useRealTimers(); Reflect.deleteProperty(Element.prototype, 'scrollIntoView')});
 

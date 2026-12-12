@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {Modal} from '@heroui/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -12,7 +13,7 @@ function showUpdate(notes: string) {
   state.update = {...state.update, version: '1.4.0', notes, url: 'https://github.com/Sanjeever/codex-deck/releases/tag/v1.4.0'};
   const install = vi.fn(async () => {});
   const openURL = vi.fn();
-  vi.stubGlobal('go', {main: {App: {InstallUpdate: install}}});
+  stubBackend({InstallUpdate: install});
   vi.stubGlobal('runtime', {BrowserOpenURL: openURL});
   const run: RunOperation = async (_label, action) => {await action()};
   const view = render(<Modal.Backdrop isOpen><Modal.Container><UpdateDialog state={state} busy="" run={run} onClose={async () => {}} setDialog={vi.fn()} /></Modal.Container></Modal.Backdrop>);

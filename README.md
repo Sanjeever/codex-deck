@@ -48,7 +48,8 @@ Linux 的 WebKitGTK 构建标签、桌面构建、版本 bump、发布和验证�
 
 | 位置 | 职责 |
 | --- | --- |
-| 根目录 Go 文件 | 桌面入口、Wails 绑定与系统交互 |
+| 根目录 Go 文件 | 程序入口、资源嵌入与构建信息 |
+| `internal/app` | Wails 绑定、窗口生命周期与系统交互 |
 | `internal/deck` | 账号、认证、额度、持久状态与 WebDAV |
 | `internal/sessions` | 只读会话解析、本地检索与分页 |
 | `internal/autostart`、`internal/tray`、`internal/update`、`internal/network` | 自启动、托盘、程序更新与统一代理路由 |

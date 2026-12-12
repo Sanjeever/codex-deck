@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {toast} from '@heroui/react';
 import {afterEach, expect, it, vi} from 'vitest';
@@ -21,7 +22,7 @@ it('别名草稿不被后台推送覆盖，保存失败后可以继续编辑', a
   const state = createState({accounts: [account]});
   let update!: (value: State) => void;
   const Rename = vi.fn().mockRejectedValueOnce(new Error('保存失败')).mockResolvedValue(undefined);
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), Rename}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), Rename});
   vi.stubGlobal('runtime', {EventsOnMultiple: (event: string, callback: (value: State) => void) => {if (event === 'deck:state') update = callback; return () => {}}});
   render(<App />);
   await act(async () => {});
@@ -45,7 +46,7 @@ it('等待浏览器登录时可取消，不把主动取消显示成登录失败'
   const WaitLogin = vi.fn(() => new Promise<void>((_resolve, reject) => {rejectLogin = reject}));
   const CancelLogin = vi.fn(async () => {rejectLogin(new Error('登录已取消'))});
   const RefreshAll = vi.fn();
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => createState()), BeginLogin: vi.fn(async () => ({id: 'login-session'})), WaitLogin, CancelLogin, RefreshAll}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => createState()), BeginLogin: vi.fn(async () => ({id: 'login-session'})), WaitLogin, CancelLogin, RefreshAll});
   render(<App />);
   await act(async () => {});
   await press('添加账号');
@@ -64,7 +65,7 @@ it.each([false, true])('恢复预览隐藏身份并按需提示重新导入，�
   const Restore = vi.fn();
   const file = {id: 'codex-deck/backup.json', name: 'backup.json', hostname: 'MacBook', created_at: null, modified_at: null, size: 1024, legacy: false};
   const preview = {id: 'preview', file, accounts: 1, webdav_url: state.settings.webdav_url, modified_at: null, added: [createAccount()], removed: [], removes_current: removesCurrent};
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), GetAutoStart: vi.fn(async () => false), ListBackups: vi.fn(async () => [file]), PrepareRestore: vi.fn(async () => preview), CancelRestore, Restore}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), GetAutoStart: vi.fn(async () => false), ListBackups: vi.fn(async () => [file]), PrepareRestore: vi.fn(async () => preview), CancelRestore, Restore});
   render(<App />);
   await act(async () => {});
   await press('设置');
@@ -89,7 +90,7 @@ it('备份列表分批展示，选中后下载，可返回列表选择旧版备�
   const PrepareRestore = vi.fn().mockRejectedValueOnce(new Error('文件已删除')).mockResolvedValueOnce(preview(0)).mockResolvedValueOnce(preview(25));
   const CancelRestore = vi.fn(async () => {});
   const Restore = vi.fn(async () => {});
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), GetAutoStart: vi.fn(async () => false), ListBackups, PrepareRestore, CancelRestore, Restore}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), GetAutoStart: vi.fn(async () => false), ListBackups, PrepareRestore, CancelRestore, Restore});
   render(<App />);
   await act(async () => {});
   await press('设置');
@@ -122,7 +123,7 @@ it('备份列表分批展示，选中后下载，可返回列表选择旧版备�
 it('空备份列表可刷新，刷新失败保留列表并显示错误', async () => {
   const state = createState({settings: {webdav_url: 'https://example.test/backup', webdav_username: '', webdav_password: ''}});
   const ListBackups = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('目录读取失败'));
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), GetAutoStart: vi.fn(async () => false), ListBackups}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), GetAutoStart: vi.fn(async () => false), ListBackups});
   render(<App />);
   await act(async () => {});
   await press('设置');
@@ -139,7 +140,7 @@ it('重置卡消费失败后沿用原请求重试，查询失败时回到卡片�
   const state = createState({accounts: [account]});
   const PrepareConsume = vi.fn(async () => ({id: 'request-id', credit_id: 'credit-id', started: false, result: null}));
   const Consume = vi.fn().mockRejectedValueOnce(new Error('连接中断')).mockResolvedValue({code: 'reset', windows_reset: 1, refresh_error: '查询失败'});
-  vi.stubGlobal('go', {main: {App: {SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), PrepareConsume, Consume}}});
+  stubBackend({SetAutomaticPaused: vi.fn(async () => {}), GetState: vi.fn(async () => state), PrepareConsume, Consume});
   render(<App />);
   await act(async () => {});
   await openMenu('使用重置卡');

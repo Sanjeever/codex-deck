@@ -1,3 +1,4 @@
+import {stubBackend} from '../test/backend';
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import App from '../app/App';
@@ -22,7 +23,7 @@ beforeEach(() => {
   };
   writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
-  vi.stubGlobal('go', {main: {App: api}});
+  stubBackend(api);
 });
 afterEach(() => {cleanup(); Reflect.deleteProperty(navigator, 'clipboard')});
 
