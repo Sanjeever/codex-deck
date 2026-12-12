@@ -108,7 +108,7 @@ func (d *document) summarizeActivity() {
 		if e.Status == "error" {
 			d.summary.Failures++
 		}
-		if e.Action == "ContextCompaction" || e.Action == "context_compaction" || e.Action == "compaction" {
+		if e.Action == "ContextCompaction" || e.Action == "context_compaction" || e.Action == "compaction" || e.Action == "compacted" {
 			d.summary.Compactions++
 		}
 		if e.Turn <= 0 || e.Turn > len(d.turns) {
@@ -121,8 +121,17 @@ func (d *document) summarizeActivity() {
 		if e.Status == "error" {
 			t.Failed++
 		}
-		if e.Kind != "user" && (e.Kind != "assistant" || e.Phase == "commentary") {
-			t.Activities++
+	}
+	for _, e := range d.events {
+		if e.Turn > 0 && e.Turn <= len(d.turns) && inProcess(e.Event, d.turns[e.Turn-1]) {
+			d.turns[e.Turn-1].Activities++
 		}
 	}
+}
+
+func inProcess(e Event, turn Turn) bool {
+	if e.Kind == "assistant" {
+		return turn.Final && e.Phase == "commentary"
+	}
+	return e.Kind != "user" && e.Action != "turn_aborted"
 }

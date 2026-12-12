@@ -463,7 +463,8 @@ func (s *Service) List(query ListQuery) (ListPage, error) {
 				row.Snippet, row.MatchEventID, row.MatchTextOffset = m.Snippet, m.EventID, m.TextOffset
 				page.Sessions = append(page.Sessions, row)
 			}
-			if (time.Now().After(deadline) || len(page.Sessions) == listPageSize) && i+1 < len(candidates) {
+			firstHit := query.Cursor == "" && len(page.Sessions) > 0
+			if (firstHit || time.Now().After(deadline) || len(page.Sessions) == listPageSize) && i+1 < len(candidates) {
 				page.NextCursor = cursor(pageKey, i+1)
 				break
 			}
@@ -553,8 +554,6 @@ func filtered(event Event, filter string) bool {
 		return event.Status == "error"
 	case "changes":
 		return len(event.Changes) > 0
-	case "process":
-		return event.Kind != "user" && (event.Kind != "assistant" || event.Phase == "commentary")
 	default:
 		return true
 	}
@@ -579,6 +578,12 @@ func (s *Service) Read(query ReadQuery) (ReadPage, error) {
 	indices := []int{}
 	for i, event := range e.doc.events {
 		if query.Turn > 0 && event.Turn != query.Turn {
+			continue
+		}
+		if query.Filter == "process" {
+			if event.Turn > 0 && event.Turn <= len(page.Turns) && inProcess(event.Event, page.Turns[event.Turn-1]) {
+				indices = append(indices, i)
+			}
 			continue
 		}
 		if query.Filter == "chat" && query.Lazy {
@@ -738,7 +743,7 @@ func (s *Service) searchFile(ctx context.Context, e *entry, search string) (*doc
 	if err := s.unchanged(e, f); err != nil {
 		return nil, err
 	}
-	d, err := readMatches(ctx, f, s.label(e.path), search)
+	d, err := readRollout(ctx, f, s.label(e.path), findListMatch, search)
 	if err != nil {
 		return nil, err
 	}

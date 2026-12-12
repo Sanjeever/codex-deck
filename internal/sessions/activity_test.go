@@ -35,6 +35,13 @@ func TestActivityProjectionAndLazyChanges(t *testing.T) {
 	if err != nil || len(d.Issues) != 0 || len(d.Events) != 5 || d.Events[1].Text != "answer" || d.Events[3].Text != "interrupted" || d.Session.Tokens == nil || *d.Session.Tokens != 14 || d.Session.Failures != 2 {
 		t.Fatalf("chat: %+v %v", d, err)
 	}
+	if d.Turns[1].Activities != 0 || d.Turns[0].Activities != 5 {
+		t.Fatalf("unexpected activity counts: %+v", d.Turns)
+	}
+	process, err := s.Read(ReadQuery{ID: q.ID, Filter: "process", Turn: 1, Lazy: true})
+	if err != nil || len(process.Events) != d.Turns[0].Activities || process.Events[0].Text != "progress" {
+		t.Fatalf("turn activity: %+v %v", process, err)
+	}
 	q.Filter = "changes"
 	d, err = s.Read(q)
 	if err != nil || len(d.Events) != 1 || !d.Events[0].Deferred || len(d.Events[0].Changes) != 2 || d.Events[0].Text != "" {

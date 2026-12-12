@@ -115,12 +115,20 @@ func walkRecords(ctx context.Context, f *os.File, decode func([]byte) (record, e
 	}
 }
 
+type readMode int
+
+const (
+	indexEvents readMode = iota
+	findAllMatches
+	findListMatch
+)
+
 func readDocument(ctx context.Context, f *os.File, file string) (*document, error) {
-	return readRollout(ctx, f, file, true, "")
+	return readRollout(ctx, f, file, indexEvents, "")
 }
 
 func readMatches(ctx context.Context, f *os.File, file, search string) (*document, error) {
-	return readRollout(ctx, f, file, false, strings.TrimSpace(search))
+	return readRollout(ctx, f, file, findAllMatches, strings.TrimSpace(search))
 }
 
 type toolCall struct {
@@ -180,7 +188,9 @@ func (b *rolloutBuilder) issue(line int, message string) {
 
 // Keep both user-message interpretations only until the first canonical user
 // event. This avoids a second file scan and keeps instruction items out of chat.
-func readRollout(ctx context.Context, f *os.File, file string, index bool, search string) (*document, error) {
+func readRollout(ctx context.Context, f *os.File, file string, mode readMode, search string) (*document, error) {
+	index := mode == indexEvents
+	matched := errors.New("list match found")
 	canonical := newRolloutBuilder(file, index, false, search)
 	fallback := newRolloutBuilder(file, index, true, search)
 	pending, err := walkRecords(ctx, f, nil, func(r record, ref sourceRef, line int) error {
@@ -200,6 +210,11 @@ func readRollout(ctx context.Context, f *os.File, file string, index bool, searc
 		if fallback != nil {
 			fallback.consume(r, p, ref, line, kind, name, text, callID, status, output)
 		}
+		// 列表只需一个可定位的命中。等用户消息来源确定后再提前结束，
+		// 避免把模型指令当作请求，或让回退记录改变命中位置。
+		if mode == findListMatch && fallback == nil && canonical.d.summary.ID != "" && len(canonical.matches) > 0 {
+			return matched
+		}
 		return nil
 	}, func(line int, message string) {
 		canonical.issue(line, message)
@@ -207,7 +222,7 @@ func readRollout(ctx context.Context, f *os.File, file string, index bool, searc
 			fallback.issue(line, message)
 		}
 	})
-	if err != nil {
+	if err != nil && err != matched {
 		return nil, err
 	}
 	b := canonical
@@ -396,6 +411,9 @@ func (b *rolloutBuilder) consume(r record, p map[string]json.RawMessage, ref sou
 	if b.index {
 		event := Event{ID: id, Turn: b.turn, Kind: kind, Time: timestamp, Name: name, Status: status}
 		enrich(&event, p)
+		if r.Type == "compacted" {
+			event.Action = r.Type
+		}
 		d.events = append(d.events, indexedEvent{Event: event, sources: []sourceRef{ref}})
 	}
 }
