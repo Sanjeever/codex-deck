@@ -80,6 +80,8 @@ Use one main window with **Accounts**, **Sessions** and **Insights** in the titl
 
 Insights uses the same read-only enumeration and file identity checks as the session catalog. On demand, [the collector](../internal/sessions/insights.go) groups records by local hour and model without building a full event index for each session. It has an independent cancellation scope. Keep aggregates in memory and out of account state and backups. Use recorded response usage for trends, never sum cumulative thread totals. Connect agents by explicit parent IDs with unique targets. Keep each file's history separate.
 
+One model tool call can trigger several operations. Count calls by tool name and completion events by operation type. Deduplicate each group independently by nonempty ID within each file, counting legacy and current completions with the same ID once. Trends, distributions and related sessions use the selected group. Never add the two groups together.
+
 The waterfall pages through event metadata and loads selected content on demand. Draw intervals from recorded completion times and durations. Missing duration leaves a point. Replay advances the selection and never runs a command or applies a patch.
 
 Use local shadcn/ui components, Radix, Tailwind and bundled Geist fonts. Default to the system appearance and support light and dark overrides. Use neutral surfaces, small radii and brief transitions that respect reduced motion. Avoid decorative backgrounds, marketing copy, unnecessary animation, welcome panels, statistics cards and permanent instructions. Keep labels, progress, errors, empty states and confirmations short. Plans come from authentication or the service and cannot be edited manually.
