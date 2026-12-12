@@ -1,153 +1,177 @@
-# 使用指南
+# User guide
 
-本文说明当前源码的用户操作与限制。安装包能力以对应发布标签为准；字段、配置默认值和接口行为以代码定义为准，设计约束见 [架构与行为契约](architecture.md)。
+English · [简体中文](usage.zh-CN.md)
 
-## 数据位置与凭据
+This guide covers the current source tree. Check the corresponding release tag for a packaged build. Code defines the configuration fields and defaults. [Architecture and behavior](architecture.md) explains the design constraints.
 
-应用内部持久数据保存到 `~/.codex-deck.json`，包括账号令牌、缓存、设置与界面状态。文件为明文 JSON，包含敏感凭据。损坏文件会显示加载错误，不自动清空或重建账号。
+## Data and credentials
 
-CLI 目录由 `CODEX_HOME` 决定，未设置时使用 `~/.codex`。账号切换使用其中的 `auth.json`。文件凭据模式配置为：
+Deck saves account tokens, cached results, settings and UI state in **`~/.codex-deck.json`**. This plaintext file contains secrets. If Deck cannot load it, the app reports the error and leaves the file intact.
+
+Deck uses `CODEX_HOME` or, if unset, `~/.codex`. Switching accounts writes `auth.json` in that directory. The CLI setting for file credentials is
 
 ```toml
 cli_auth_credentials_store = "file"
 ```
 
-CLI 使用其他存储方式时，切换前会请求确认再修改有关配置；切换后需重新启动 CLI。CLI 共享后台服务在运行时，切换提示会要求执行 `codex app-server daemon restart`，只重启 CLI 不会重新加载凭据。应用不操作系统凭据库。凭据格式与配置处理见 [`internal/deck/cli.go`](../internal/deck/cli.go)，应用状态定义与校验见 [`models.go`](../internal/deck/models.go) 和 [`storage.go`](../internal/deck/storage.go)，不建议手工拼接账号数据。
+If you use another credential store, Deck asks before changing the setting. Restart the CLI after switching. If the shared daemon is running, run `codex app-server daemon restart` as prompted. Restarting the CLI alone leaves the daemon's credentials in memory. Deck leaves the system credential store untouched. See [CLI integration](../internal/deck/cli.go), [data types](../internal/deck/models.go) and [validation](../internal/deck/storage.go) before attempting manual recovery.
 
-## 网络代理
+## Network proxies
 
-设置中的“网络”分别管理“Codex Deck 代理”和“Codex CLI 代理”。Deck 支持三个代理模式。“跟随环境变量”沿用应用进程启动时的 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY` 环境变量，不读取操作系统代理或 PAC；“不使用代理”明确直连；“自定义代理”使用填写的地址和可选用户名、密码。
+**Settings → Network** has separate controls for Deck and Codex CLI.
 
-自定义地址例如 `http://127.0.0.1:7897`，支持 HTTP/HTTPS 代理，不支持 SOCKS。认证信息单独填写，密码使用遮罩。默认模式下的环境规则以 [Go 代理文档](https://pkg.go.dev/net/http#ProxyFromEnvironment) 为准，配置定义与校验见 [`internal/network`](../internal/network)。
+### Codex Deck proxy
 
-“测试连接”通过当前草稿访问 GitHub API 的 HTTPS 地址，不带账号令牌，不保存配置。测试结果显示在按钮旁，修改输入后清除旧结果。点击窗口底部“保存更改”后，新请求立即采用已保存代理，无需重启；已发出的请求继续完成。连接测试失败仍可保存格式有效的配置。测试或保存失败保留输入并显示原因，自定义代理失败不会改为直连。
+- **Use environment variables** uses `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` from the process environment at launch. See [Go's environment rules](https://pkg.go.dev/net/http#ProxyFromEnvironment). Deck does not read OS proxy settings or PAC files.
+- **No proxy** connects directly.
+- **Custom proxy** accepts an HTTP or HTTPS URL such as `http://127.0.0.1:7897`. Enter the optional username and password separately. SOCKS is unsupported. Deck masks the password and reports connection failures without switching to a direct connection.
 
-配置统一用于 Go 发起的认证、额度、重置卡、WebDAV、更新检查与下载。浏览器授权页仍使用浏览器自己的代理，修改此设置不会修改浏览器或系统代理。
+**Test connection** tries the draft settings against the GitHub API over HTTPS without account tokens. It leaves the configuration unchanged. Editing the draft clears the result. You may save a valid configuration even if the test fails. Failed tests and saves retain your input and show the cause.
 
-网络配置仅本机生效，保存在应用状态文件中，不触发或参与 WebDAV 备份；恢复保留当前设备配置。代理密码同其他本地凭据一样为明文存储，不要公开分享应用配置文件。
+After **Save changes**, new Go requests use the saved route for authentication, usage, reset credits, WebDAV, update checks and downloads. Existing requests finish on their original route. Browser authorization uses your browser's own settings. System settings stay unchanged.
 
-CLI 代理在首次进入设置窗口的“网络”页时读取当前 CLI 目录中的 `.env`，未设置 `CODEX_HOME` 时使用 `~/.codex/.env`。页面显示文件中实际 HTTP/HTTPS 代理项，大小写项和重复项分别列出；含认证信息的地址使用遮罩。文件中未配置这些字段不代表 CLI 一定直连，启动环境以及 `ALL_PROXY`、`NO_PROXY` 等变量仍可能影响连接。
+Deck stores proxy credentials in plaintext in the local state file. The network settings stay on this device. Changing them does not trigger a backup and restoring a snapshot preserves them.
 
-输入“CLI 代理地址”或点击“使用 Deck 代理地址”只修改草稿；复用包含上方自定义代理的认证信息。点击底部“保存更改”后，HTTP 与 HTTPS 统一使用该地址，保留已有代理项的大小写并更新重复项，缺失的协议追加小写字段；文件不存在时创建。“移除代理配置”也需保存，只删除 HTTP/HTTPS 代理字段，其他变量与注释保留。保存后需重新启动 Codex CLI，不自动重启或修改已运行进程。
+### Codex CLI proxy
 
-Deck 设置、CLI 文件与系统自启动分别保存，部分失败明确显示已保存范围，并保留未保存草稿；重试不重复保存已成功部分。代理字段被外部修改时拒绝覆盖，可先“撤销 CLI 更改”，再“重新读取”；其他变量的外部修改会保留。CLI 配置以 `.env` 为事实来源，不在 Deck 配置中保存副本，不参与 WebDAV 备份或恢复。
+Opening **Network** first reads `.env` under the active CLI directory, normally `~/.codex/.env`. Each HTTP or HTTPS entry appears separately, including duplicates and variations in case. Credentials in URLs are masked. Launch variables, `ALL_PROXY` and `NO_PROXY` may affect CLI connections even with no entries in this file.
 
-“测试 CLI 代理”通过草稿地址访问 GitHub API，不保存配置、不使用账号令牌、不改变 Deck 路由。测试成功只说明该代理能访问测试目标，不代表 Codex CLI 已成功连接。测试失败仍可保存格式有效的代理地址。
+Edit **CLI proxy URL** or choose **Use Deck proxy URL** to copy the custom URL including authentication into the draft. **Save changes** sets both protocols, retains existing key casing, updates duplicates and adds missing keys in lowercase. Deck creates the file if necessary. **Remove proxy** takes effect on save and removes only HTTP and HTTPS proxy entries. Other variables and comments remain intact. Restart Codex CLI yourself to load the changes.
 
-## 本地会话浏览
+Deck settings, the CLI file and start-at-login registration are saved separately. If one step fails, the dialog identifies what succeeded and keeps the remaining changes for retry. If another program edits the proxy entries, Deck refuses to overwrite them. Choose **Undo CLI changes**, then **Reload**. Unrelated edits are preserved. The CLI proxy lives exclusively in `.env` and stays outside Deck backups.
 
-顶部“账号 / 会话”切换工作区。“会话”直接读取当前 `CODEX_HOME` 下的 `sessions`，未设置时沿用 `~/.codex/sessions`，列表底部“来源”可展开查看实际目录。首次进入、搜索、筛选或点击“刷新”时读取，不实时监控文件。切回会话工作区保留已加载列表、详情与滚动位置；查看最新文件需点击“刷新”。更新期间保留已有内容，输入变化或离开工作区会取消过期请求。切换工作区保留账号搜索、设置草稿与后台调度，会话读取不请求账号服务。
+**Test CLI proxy** connects to the GitHub API using the draft URL without saving it, sending account tokens or changing Deck's route. A successful test establishes reachability to that endpoint only. You can save a valid URL after a failed test.
 
-列表按记录中的最近时间排序、按本地日期分组，可筛选项目和日期。每项展示标题、项目简称与时间，同名项目补充父目录；完整路径可悬停查看，也保留在详情“信息”中。搜索覆盖标题、项目及该文件中的可读请求、回复和工具内容，搜索时展示命中摘要；选择会话后定位并展开内容命中的事件。列表与详情均通过“加载更多会话”或“加载后续记录”分页，后续检索页复用当前查询结果，文件变化后旧分页失效。模型字段缺失时省略；未记录用户请求或时间时分别显示对应未知状态。
+## Local sessions
 
-详情默认按轮次展示请求与回复。“对话 / 全部记录 / 异常”保持事件原有顺序，内容搜索命中与跳转切换到“全部记录”。同一轮中连续工具调用按组折叠，组内失败数量保持可见；展开后可查看工具名称与状态，再展开参数和关联输出，也可统一展开或折叠工具。已记录的推理摘要、压缩记录与未知事件单独折叠，不随“展开工具”展开。未知工具结果显示“状态未知”，不会自动归为成功。模型、轮数、工具次数和完整项目路径收在详情“信息”中。
+![Session list and conversation details](screenshots/sessions.png)
 
-每轮标题旁“复制本轮”读取该轮全部请求与回复，详情“会话操作”菜单中的“复制对话”读取当前文件全部可读对话，以 Markdown 复制，不受当前筛选、分页与长文本片段影响。读取提示包含在复制结果中，隐私模式沿用展示隐藏规则；文件变化或读取失败时不复制半份内容。切换会话、离开工作区或刷新版本变化会取消旧复制。
+Choose **Sessions** in the title bar. Deck reads `$CODEX_HOME/sessions` or `~/.codex/sessions`. Expand **Source** below the list to check the directory. Opening the workspace for the first time, searching, filtering or refreshing reads the files. Deck keeps the list, details and scroll position when you switch workspaces. Use the refresh icon to see new files. Existing content remains visible during reads. Changing the query or leaving the workspace cancels obsolete requests. Browsing sessions preserves account search, settings drafts and background scheduling and makes no account service requests.
 
-“复制恢复命令”使用 `session_meta.id` 中有效的 Codex UUID，复制 `codex resume <SESSION_ID>`，未记录有效 ID 时停用。命令由用户在终端执行，终端的 `CODEX_HOME` 应与会话来源一致；工作目录选择由 Codex CLI 处理，见[官方恢复命令](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-resume)。
+### Browse and search
 
-额度用满后，可在会话详情点击“换号继续”，根据缓存额度选择其他账号并切换。当前账号与需重新登录的账号不可选；非文件凭据模式会明确确认改为文件存储。会话 ID 或工作目录缺失、文件已删除时，不执行账号切换。切换后点击“复制续接命令”，在页面标明的终端执行。命令包含会话 ID、原工作目录与 Deck 当前读取的 `CODEX_HOME`；检测到 CLI 共享后台服务时，先重启服务，成功后再恢复。macOS/Linux 使用 Bash 或 Zsh；Windows 使用 PowerShell，并将该终端的 `CODEX_HOME` 设为会话来源。复制失败可重试，已切换的账号保持生效。
+The list uses the latest recorded time and groups sessions by local date. Filter by project or date. Projects with identical names include a parent directory. Hover for the full path or open the information icon beside the title for the path, recorded models, turns and tool counts. Missing requests and dates have distinct labels. Missing models are omitted.
 
-Codex CLI 的恢复列表可能按创建账号筛选，`codex resume --all` 仍可能隐藏其他账号的会话。Deck 会话列表不做账号筛选，续接命令按 ID 查询目标会话。Codex CLI 0.169.0 的实际跨账号恢复校验受 `cli_resume_account_check` 控制，启用时会拒绝创建者不匹配的恢复；后续版本以官方实现为准，Deck 不保证跨版本可用，也不改写会话归属。见[官方列表筛选](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/thread-store/src/local_history_account.rs)与[恢复校验](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/app-server/src/request_processors/thread_resume_account.rs)。
+Search covers titles, projects and readable requests, replies and tool content. Results include excerpts. Selecting a content match opens the matching event. **Load more sessions** and **Load more events** fetch subsequent pages. Searches reuse results until the files change.
 
-点击“查找”展开会话内搜索。查找覆盖整个文件的可读记录，可通过上下匹配按钮跳到尚未加载的事件或长输出中的匹配片段；计数带 `+` 表示还有后续匹配页。“轮次”菜单也可跳到尚未加载的记录。长文本通过“上一段内容 / 下一段内容”分段查看。窄视口通过“会话列表”返回。
+**Conversation** groups requests and replies by turn. **All events** and **Errors** preserve the recorded order. Jumping to a content match opens **All events**. Consecutive tool calls in one turn collapse into groups with a visible failure count. Expand a group to see names and statuses, then a call to see arguments and linked output. Expanding all tools leaves reasoning summaries, compaction records and unknown events collapsed. Unrecognized tool results have unknown status.
 
-请求、回复与展开的工具参数和输出均可复制。长内容提供“复制当前片段”和“复制完整内容”，完整复制从消息起点分段读取，只在全部读取成功后写入剪贴板；文件发生变化时报告错误。隐私模式下，复制隐藏已知账号身份，与界面展示一致。
+Use the magnifying glass to find text in the whole session. The arrows can jump to unloaded events or a matching section of long output. A `+` after the count indicates more matches. The **Turn** menu also reaches unloaded events. Use **Previous section** and **Next section** to page through long text. At narrow widths, use the back button to return to the list.
 
-`Ctrl/⌘ + F` 聚焦当前工作区搜索，`Ctrl/⌘ + R` 刷新当前工作区；会话页也支持 `Ctrl/⌘ + K` 聚焦列表搜索。列表搜索框中按 ↓ 进入列表，列表中按 ↑ / ↓ 移动焦点，Enter 打开当前会话；移动焦点不读取详情。会话内查找框支持 Enter / Shift+Enter 跳转下一个 / 上一个匹配，焦点保留在查找框，Esc 关闭查找并回到“查找”按钮。列表搜索框保留快捷键提示，列表底部和会话内查找栏不常驻操作说明。打开对话框或账号业务忙碌时沿用快捷键停用边界，会话页不响应添加账号快捷键。
+From list search, press ↓ to enter the list. Move with ↑ or ↓ and press Enter to load a session. Moving focus alone never loads details. In the find field, Enter and Shift+Enter move between matches without losing focus. Esc closes find and returns focus to its button.
 
-首版支持 `sessions` 目录中的明文 rollout JSONL，按 [官方 Codex 提交 9167a0b](https://github.com/openai/codex/tree/9167a0b2d4a74d44a4d388057d304682e47313c6/codex-rs/rollout) 的持久化和 [protocol 类型](https://github.com/openai/codex/tree/9167a0b2d4a74d44a4d388057d304682e47313c6/codex-rs/protocol/src) 核对。支持会话元数据、轮次上下文、消息、函数/自定义工具调用与结果、压缩摘要，以及已支持的 `item_completed` 消息和命令事件。未支持的事件保留为未知记录并提示；加密内部思考不展示。归档目录、压缩 `.jsonl.zst`、继承历史引用及跨文件关系不合并；压缩文件和继承引用明确提示，不能把单文件记录范围声称为完整跨文件历史。
+### Copy and resume
 
-目录不存在、空目录、无搜索结果和读取失败有不同状态，错误可显式重试，筛选不会因失败清空。部分文件失败仍展示可读会话，同时在“读取提示”中列出文件与位置。末尾尚未写完的记录保留此前内容并提示刷新；已结束的坏行报告损坏。单条记录超过读取上限时明确提示该行未参与展示或检索，边界以 [`internal/sessions/reader.go`](../internal/sessions/reader.go) 为准。
+Use the copy icon on a request, reply or expanded tool output. For long entries, **Copy excerpt** copies the visible section and **Copy full text** reads from the beginning. Deck waits for every section to succeed before replacing the clipboard.
 
-会话文件保持只读，Deck 不编辑、删除或重放记录，不读取 `history.jsonl` 作为执行轨迹，不启动 Codex。恢复与续接命令由用户在终端执行。会话与检索缓存不保存到 Deck 配置，也不参与 WebDAV 备份。隐私模式隐藏已知账号身份，不能自动脱敏任意源码或秘密；正文和高亮均作为普通文本展示。
+**Copy turn** reads all requests and replies in that turn. Choose **Copy conversation** in the session menu to copy all readable conversation in the file as Markdown. Both include read issues and respect privacy mode, regardless of filters, pagination or visible excerpts. Switching sessions, leaving the workspace, a read failure or a changed file cancels the copy without leaving partial results.
 
-## 添加、同步与切换账号
+**Copy resume command** copies `codex resume <SESSION_ID>` when `session_meta.id` holds a valid Codex UUID. Run it yourself in a terminal with the same `CODEX_HOME`. The CLI handles the working directory. See the [Codex resume command](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-resume).
 
-“添加账号”启动浏览器授权，支持取消。重新登录须使用原账号与工作区，身份不匹配不会更新目标记录。当前不支持 API Key 账号和 FedRAMP 工作区。
+If you reach a usage limit, choose **Switch and resume** and select another account using cached quota. The current account and accounts requiring sign-in are unavailable. Deck asks before enabling file storage. It checks the session ID, working directory and file before switching. After switching, choose **Copy command to continue** and run it in the indicated shell. The command uses the original directory, session ID and active `CODEX_HOME`. If Deck detects the shared daemon, the command restarts it and resumes only on success. Use Bash or Zsh on macOS/Linux and PowerShell on Windows. The PowerShell command sets the session source as that terminal's `CODEX_HOME`. If copying fails, retry it. The account switch remains in effect.
 
-启动、显式刷新和 CLI 认证文件变化时同步本地账号。新的用户与工作区身份会自动加入，已有身份保留别名、缓存。凭据不同时，双方都有刷新时间且 CLI 时间更晚才更新 Deck；时间相同或缺失时保留 Deck 凭据。令牌相同则采用较晚的已知刷新时间。查询前和导出时沿用同一规则。CLI 注销后清除“当前”标记，Deck 中的账号仍保留。同步本身不会切换或写入 CLI。
+The CLI may filter sessions by creator even with `codex resume --all`. Deck lists sessions across accounts and resumes by ID. In Codex CLI 0.169.0, enabling `cli_resume_account_check` rejects a different creator. Other versions may differ. Deck preserves ownership and cannot guarantee cross-account resume. See [list filtering](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/thread-store/src/local_history_account.rs) and [resume checks](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/app-server/src/request_processors/thread_resume_account.rs).
 
-重新从浏览器登录已有账号会直接更新原记录。登录、导入或恢复后，旧 CLI 凭据不会因刷新时间相同或缺失而覆盖保存结果。Deck 刷新令牌时，只有 CLI 与本次使用的凭据一致且刷新期间未变化才写回；双方凭据不同时，刷新结果保存到 Deck，需要通过“切换”主动写入 CLI。
+### File support and limits
 
-账号可搜索别名、邮箱与工作区，也可筛选“额度不足”或“需重新登录”。额度不足指有效缓存中任一窗口剩余比例不高于设置中的低额度阈值，不包含未知、过期和需重新登录账号。匹配范围内将“当前”置顶，可按名称、5H、Weekly 或综合剩余额度排序；综合排序取已有窗口的较小值，未知与过期额度排在有效缓存之后。排序偏好保存到配置，筛选保留到本次运行结束。隐私模式下，无别名账号使用稳定展示编号，搜索与名称排序仅使用展示名称。“切换”写入 CLI 文件凭据。当前账号不能删除；需要先切换到其他账号，再删除原记录。
+Deck reads plaintext rollout JSONL in `sessions`, based on [Codex rollout storage](https://github.com/openai/codex/tree/9167a0b2d4a74d44a4d388057d304682e47313c6/codex-rs/rollout) and [protocol types](https://github.com/openai/codex/tree/9167a0b2d4a74d44a4d388057d304682e47313c6/codex-rs/protocol/src) at commit `9167a0b`. Supported records include metadata, turn context, messages, function and custom tool calls and results, compaction summaries and selected `item_completed` message and command events. Unknown entries remain visible with a warning. Encrypted reasoning stays hidden. The view covers one file. It does not merge archives, compressed `.jsonl.zst` files, inherited history or linked files. Compressed files and inherited references produce notices.
 
-账号表格使用紧凑行距，随窗口宽度调整列宽。账号较多时在表格内滚动并固定表头。
+Missing directories, empty directories, no matches and failed reads have separate states. Retry without losing filters. Partial failures leave readable sessions available and list affected files and positions under **Read issues**. An unfinished last line prompts a refresh and preserves prior content. Malformed complete lines are reported as corrupt. Oversized records are flagged and excluded from display and search. See [reader limits](../internal/sessions/reader.go).
 
-### auth.json 导入、导出
+Sessions are read-only. Deck never edits, deletes or replays events, interprets `history.jsonl` as a trace or launches Codex. Session and search caches remain in memory and outside WebDAV. Privacy mode masks known identities, but arbitrary source code and secrets may still appear. Content and highlights render as plain text.
 
-“添加账号”旁的菜单提供“从 auth.json 导入”，使用系统文件选择框。新身份直接添加，重复身份的不同凭据先确认更新，保留记录 ID、别名和缓存。相同凭据直接结束，不弹出更新确认或触发备份。双方都有刷新时间且导入时间更早时拒绝；时间相同或缺失允许确认更新，提交时再次检查。取消、解析失败和保存失败不修改账号。导入只保存到 Deck，格式正确不代表服务端认证仍有效。
+## Add, sync and switch accounts
 
-账号行菜单提供“导出 auth.json”。确认凭据提示后选择保存位置，默认文件名为 `auth.json`。导出只写认证字段，当前账号先同步 CLI 更新的凭据，不额外发起令牌刷新。已标记认证失效的账号需重新登录。
+![Account list and actions](screenshots/accounts.png)
 
-文件含明文登录凭据，请勿公开分享。凭据快照可能因后续刷新或撤销而失效。普通导出不改写 CLI；选择 CLI 当前认证文件时额外确认覆盖，之后需重新启动 CLI；共享后台服务在运行时还需重启该服务。导出不会自动改变非文件存储模式，也不能覆盖 Deck 自身配置。
+**Add account** starts a cancellable browser sign-in. Signing in again requires the original user and workspace. A mismatch leaves the record unchanged. API key accounts and FedRAMP workspaces are unsupported.
 
-## 额度、刷新与重置卡
+Deck checks local CLI credentials at startup, on explicit refresh and when the authentication file changes. A new user/workspace pair is added automatically. Existing accounts retain aliases and caches. Different CLI credentials replace stored ones only when both refresh times are known and the CLI's is newer. Identical tokens keep the later known time. The same rules apply before queries and exports. Signing out of the CLI clears **Current** while keeping the account in Deck. Synchronization leaves the CLI untouched.
 
-账号表格展示 5H、Weekly 剩余额度，剩余比例不高于低额度阈值时以警示色标记进度条，并在可访问性标签中注明额度偏低。查询时间和恢复时间显示相对时长，悬停可查看本地时区的完整时间。恢复时间已到时显示“等待确认恢复”，不会把缓存改为满额。查询失败保留缓存，未知与过期分别标记。认证永久失效提示重新登录，并暂停该账号的自动查询；网络失败不等于授权失效。
+Browser sign-in updates an existing record directly. After login, import or restore, CLI credentials with equal or missing timestamps cannot overwrite the result. Deck writes refreshed tokens back to the CLI only when the credentials used matched and stayed unchanged during refresh. Otherwise the new tokens stay in Deck until you choose **Switch**.
 
-点击账号行或页面顶部的错误提示可展开原因并复制错误信息。用量与重置卡查询可重试对应账号，认证失效可重新登录；顶部备份错误入口直接打开设置“备份”页查看原因和处理。后台错误保留在对应位置，不重复弹出消息。添加、导入、删除、编辑别名、保存设置及备份成功后直接更新界面；切换账号保留 CLI 重启提示，重置卡消费保留服务端结果。隐私模式下，错误展示与复制均隐藏已知账号身份。
+Search by alias, email or workspace. **Low quota** includes accounts with a fresh window at or below the threshold, excluding expired, unknown and sign-in-required accounts. **Sign in again** lists accounts needing attention. The current account comes first among matches. Sort by name, five-hour, weekly or combined quota. Combined sorting uses the lower available percentage. Unknown and stale values follow fresh results. Deck saves the sort order. Filters last for the current run. In privacy mode, accounts without aliases have stable labels, and name search and sorting use visible names. Switch away from the current account before deleting it. The table scrolls under a fixed header.
 
-用量由 Go 后台调度，常规间隔为 5 分钟，恢复时间先到时查询服务端。隐藏、最小化或失去焦点不停止调度。账号业务操作或打开对话框会暂停自动查询，结束后恢复；账号页手动“刷新”可立即查询，前端在线事件会唤醒调度。浏览、搜索和刷新本地会话不暂停账号调度。调度规则的可执行定义见 [`automatic.go`](../internal/deck/automatic.go)。
+### Import and export auth.json
 
-自动调度不会立即重新加入本次会话中已删除或整体恢复移除的 CLI 账号。CLI 后来切换到另一身份时仍会发现；显式刷新或重启可重新导入实际当前账号。
+Choose **Import from auth.json** beside **Add account**. A new identity is added directly. For different credentials on an existing identity, confirm the update to retain the record ID, alias and cache. Identical credentials need no confirmation or backup. A demonstrably older import is rejected. Equal or missing timestamps allow confirmation. Deck checks again when saving. Cancellation, parsing errors and failed saves leave accounts unchanged. Import stores credentials locally without validating them against the service.
 
-通过账号菜单查看重置卡数量、状态与到期时间。使用前确认账号与消费操作。结果未确定时选择重试原请求，不能改用新请求规避不确定结果。消费结果与更新后的额度以服务端返回为准。
+Choose **Export auth.json** from a row menu and confirm before choosing the location. The default filename is `auth.json`. The export includes only authentication fields. Deck syncs the current CLI account first without an extra token refresh. Sign in again before exporting an account marked invalid.
 
-## WebDAV 备份与恢复
+**Keep the plaintext file private.** Refresh or revocation may invalidate it. Overwriting the CLI authentication file requires separate confirmation and a CLI restart, including the shared daemon if running. Export cannot change the credential store mode or overwrite Deck's own configuration.
 
-在设置的“备份”页填写远端目录地址、用户名和密码，再点击“保存更改”。每次备份在该地址下的 `codex-deck/` 子目录创建独立 JSON 文件，文件名包含 UTC 毫秒时间、hostname 和短随机标识，例如 `codex-deck_20261015T083012.123Z_Sanjeev-MacBook_a1b2c3d4.json`。文件内同时记录备份时间和原始 hostname。填写的地址已经以 `codex-deck/` 结尾时，仍在其下创建同名子目录。
+## Quota, refresh and reset credits
 
-备份包含可跨设备恢复的应用状态和账号认证，为明文文件。本机网络配置和语言偏好不包含在备份中。应用不限制数量、不自动清理历史，远端容量和服务商限制仍适用。可在 WebDAV 服务中自行管理历史文件。
+The table shows five-hour and weekly quota left. Low values use warning colors and accessible labels. Hover over relative query and reset times for local timestamps. When a reset is due, Deck waits for confirmation. Failed queries retain cached values. Unknown and stale states are distinct. Permanent authentication failures pause automatic queries for that account until sign-in. Network errors leave sign-in status intact.
 
-“立即备份”和“恢复备份”使用已保存配置。网络或 WebDAV 配置有未保存修改时，先保存再操作。进入恢复流程前，其他未保存设置也需保存或明确放弃。账号、凭据和可跨设备恢复的设置变化触发自动备份，单纯刷新用量不触发上传。待上传任务合并为较新的快照，失败保留本地操作，可手动重试。首次配置已有远端备份时也会创建新文件。
+Expand row or page errors for details and copying. Retry usage or credit queries for that account, or sign in again. The backup error opens **Settings → Backup**. Background errors stay near their source. Successful edits, imports and backups update the view directly. Switching accounts retains the restart reminder. Credit redemption displays the server result. Privacy mode also masks known identities in displayed and copied errors.
 
-点击“恢复备份”打开文件列表，按时间倒序显示备份时间、来源设备、文件大小和文件名。时间转换为当前设备本地时区。每批展示 25 条，点击“显示更多”继续查看，“刷新列表”重新读取远端。列表只读取目录信息，点击文件后才下载并展示账号差异；可“返回列表”重新选择。旧版 `codex-deck.json` 在原位置保留，列表标记“旧版备份”和“未知设备”。
+The [Go scheduler](../internal/deck/automatic.go) normally checks every five minutes or earlier at a reset. It continues when the window is hidden, minimized or unfocused. Account operations and dialogs pause automatic queries. The refresh icon on Accounts requests an immediate check. Coming online wakes the scheduler. Session browsing, search and refresh leave scheduling active.
 
-确认恢复前展示来源、时间以及新增、移除账号。CLI 当前账号将移出列表时，预览提示刷新账号或重启应用后会重新导入。确认时重新读取所选文件并核对内容，文件被修改或删除时拒绝恢复；取消或失败不修改本地数据。成功恢复整体替换备份管理的账号和设置，保留本机网络配置和语言偏好，不写 CLI、不自动上传回远端，系统自启动注册也不改变。恢复后的凭据仍按上述 CLI 同步规则处理。
+Automatic checks avoid immediately reimporting a CLI account removed by deletion or restore in the same run. A new CLI identity can still be detected. Explicit refresh or restart reimports the actual current account.
 
-快照保留历史，不能当作账号合并操作。两台设备分别修改后，需要选择要恢复的快照；上传时间最新不代表账号数据最完整。历史备份中的凭据也可能已经失效，需要重新登录。
+Check reset credit counts, status and expiry in the account menu. Confirm both the account and the redemption. If the outcome is uncertain, **retry the original request**. Starting a different request risks consuming another credit. The server determines the result and remaining quota.
 
-坚果云根地址 `https://dav.jianguoyun.com/dav/` 同样使用 `codex-deck` 子目录，旧版该目录中的 `codex-deck.json` 仍可选择恢复。其他地址的旧版文件在所填目录直接查找。新快照使用独立文件名并携带条件创建头，上传不再依赖服务端提供 ETag。服务端需支持目录列举；具体实现见 [`backup_files.go`](../internal/deck/backup_files.go) 与 [`webdav.go`](../internal/deck/webdav.go)。
+## WebDAV backup and restore
 
-## 桌面设置
+Under **Settings → Backup**, enter the WebDAV directory URL, username and password, then choose **Save changes**. Deck creates a `codex-deck/` subdirectory even if the URL already ends in that name. Each backup is a separate JSON file named with the UTC time to milliseconds, a hostname and a short random suffix, for example `codex-deck_20261015T083012.123Z_Studio_a1b2c3d4.json`. The file includes the original hostname and backup time.
 
-在标题栏切换账号和会话，拖动空白区域可移动窗口。macOS 保留系统窗口按钮，双击空白区域遵循系统设置。Windows 和 Linux 在右侧提供窗口按钮，双击空白区域可最大化或还原窗口。
+**Snapshots contain plaintext credentials** and portable app state. Network settings and language stay local. Manage retention on your WebDAV server. Deck never prunes history or enforces a count limit. Server quotas still apply.
 
-设置窗口分为“常规”“网络”“备份”“关于”四页。设置项先编辑，点击底部“保存更改”后统一生效；切换标签页与后台状态推送保留输入。有修改的标签页显示圆点。关闭窗口、按 Esc 或点击遮罩时，未保存修改需要明确放弃。
+**Back up now** and **Restore backup** use saved settings. Save network and WebDAV changes first. Save or explicitly discard other edits before restoring. Changes to accounts, credentials and portable settings trigger automatic backups. Refreshing usage alone does not. Deck combines queued changes into the latest snapshot. Failures leave local edits intact and allow manual retry. Configuring a destination with existing backups still creates a new file.
 
-“常规”页的“语言”默认跟随系统。应用按系统偏好顺序匹配简体中文或英文，无法匹配时使用英文。也可以选择“简体中文”或“English”。保存后界面、托盘和后续通知使用所选语言，无需重启。语言偏好保存在当前设备。会话正文、服务端原文和更新日志保留原语言。
+Choose **Restore backup** to see the newest files first, with local backup time, source device, remote modification time and size. **Show more** adds 25 entries. **Refresh list** reads the remote directory again. Selecting a file downloads it and previews account differences. Use **Back to list** to change your selection. The original `codex-deck.json` remains available as a legacy backup with an unknown device.
 
-本地配置一次保存，校验失败会定位对应页，写入失败保留原配置。开机自启动通过独立系统接口修改；本地配置成功而自启动失败时，显示部分成功原因并保留自启动修改，重试只处理待保存项。
+Check the source, times, added accounts and removed accounts before confirming. If the current CLI account would disappear, the preview warns that refreshing or restarting will import it again. Deck downloads the file again and rejects changed, missing or unreadable content. Cancellation and failure leave local data unchanged.
 
-启动时显示主窗口并驻留托盘或菜单栏。关闭窗口后后台任务继续运行，通过托盘“显示窗口”唤起、“退出”结束；macOS 应用菜单退出和 `⌘ + Q` 同样显式退出。再次手动启动会唤起已有实例。托盘失败时保留错误和窗口，关闭窗口会退出。
+Restoring **replaces** the accounts and settings managed by the backup. Local language, proxy settings, CLI files and start-at-login registration remain unchanged. Deck does not upload the restored state automatically. The usual CLI synchronization rules apply. Choose the snapshot carefully across devices. The latest upload may have older data or expired credentials. There is no account merge.
 
-托盘菜单展示 CLI 实际当前账号、5H / Weekly 剩余和查询时间，未知与过期缓存明确标记，偏低判断沿用设置中的阈值。菜单展示每个账号的额度，可刷新当前账号或手动切换；需重新登录的账号停用对应操作。文件凭据模式下直接切换，其他模式会唤起窗口并请求确认，不自动改写存储方式。切换后需重新启动 Codex CLI；检测到共享后台服务在运行时，提示执行 `codex app-server daemon restart`。
+At the Jianguoyun root `https://dav.jianguoyun.com/dav/`, Deck also looks in `codex-deck/` for the legacy file. Elsewhere it looks directly in the configured directory for that file. New snapshots use conditional creation and distinct names without relying on ETags. The server must support directory listing. See [backup files](../internal/deck/backup_files.go) and [WebDAV](../internal/deck/webdav.go).
 
-托盘刷新与切换由 Go 执行，窗口隐藏时仍可使用。窗口业务或对话框打开时停用托盘操作，托盘操作期间停用窗口业务入口，取消新的自动用量请求并等待已发出的令牌交换保存。失败保留缓存，在托盘状态和窗口错误入口中显示；下一次托盘操作清除上次结果。菜单每分钟更新缓存过期标记，不额外请求用量。隐私模式同样覆盖托盘账号名称和错误。
+## Desktop settings
 
-Linux 需要桌面提供 StatusNotifier/AppIndicator 托盘宿主，部分 GNOME 环境需配置相应扩展。桌面与通知支持还取决于目标系统环境。
+Drag blank space in the title bar to move the window. macOS retains its native controls and honors the system double-click action. Windows and Linux place window controls on the right. Double-click blank space to maximize or restore.
 
-“开机自启动”默认关闭，在“常规”页编辑，作用于当前用户登录桌面的启动过程。每次打开设置读取本设备注册项；保存启用后隐藏启动，后台刷新与通知继续工作，手动启动仍显示窗口。系统额外禁用由系统管理，恢复 WebDAV 备份不会改变注册。保持安装路径固定，移动程序后关闭并保存，再开启并保存，以更新路径。注册位置与系统行为以 [`internal/autostart`](../internal/autostart) 为准。
+The eye toggles privacy, the circular arrows refresh the active workspace and the gear opens settings. Hover for a hint. The session information icon shows metadata, the magnifying glass opens find and overlapping squares copy a message.
 
-“低额度通知”默认关闭，在“常规”页编辑，首次保存启用时请求系统通知权限。“低额度阈值”默认 10%，可选 5%、10%、20%，同时用于表格警示色、额度不足筛选与通知，关闭通知后仍可调整。只对实际当前账号的成功查询判断，同一额度窗口不重复提醒；不增加查询、不切换账号、不消费卡片。有效默认值和去重规则见 [`notifications.go`](../internal/deck/notifications.go)。
+**General**, **Network**, **Backup** and **About** share **Save changes**. A dot marks tabs with edits. Switching tabs and receiving updates preserve drafts. Closing, pressing Esc or clicking outside requires confirmation before discarding changes. Validation selects the affected tab. Failed local writes keep the previous configuration. If a later step such as start-at-login registration fails, the dialog identifies saved changes and retries only pending work.
 
-隐私模式隐藏邮箱和工作区，包括消息、确认预览与可访问性文字，但不改变凭据或备份。操作结果通过短暂消息显示，后台错误去重，窗口隐藏时不积压消息；需要处理的问题仍有状态与入口。
+**General → Language** defaults to **System default**. Deck follows the system preference order for English and Simplified Chinese and uses English if neither matches. Choose **English** or **简体中文** to override it. Saving updates the interface, tray and future notifications immediately on this device. Conversations, server text and release notes remain in their original language.
 
-| 快捷键 | 操作 |
+### Tray and startup
+
+Launching Deck opens the window and adds a tray or menu bar item. Closing the window keeps background tasks running. Use **Show window** to reopen it or **Quit** to exit. On macOS you can also quit from the application menu or press ⌘+Q. Launching a second instance activates the first. If tray setup fails, the window displays the error and closing it exits.
+
+The tray shows the actual CLI account, remaining quota and query time. Unknown, stale and low values have distinct labels. View all accounts, refresh the current one or switch accounts. Actions that require a new sign-in are disabled. File credentials allow direct switching. Other storage modes open the window for confirmation. Restart the CLI after switching and run `codex app-server daemon restart` if prompted.
+
+Go handles tray operations while the window is hidden. Dialogs and foreground account operations disable tray actions. Tray work blocks conflicting window controls, cancels automatic usage requests and waits for token exchanges to be saved. Failures retain cached values and surface in the tray and window. The next tray operation clears the previous result. Freshness labels update every minute without extra usage queries. Privacy mode applies to tray identities and errors.
+
+Linux requires a StatusNotifier/AppIndicator host. Some GNOME environments need an extension. Desktop and notification support depends on the host.
+
+**Start at login** is off by default. Opening settings reads the current user's actual registration. When enabled, Deck starts hidden at login with background refresh and notifications active. Manual launches still show the window. OS restrictions take precedence and restoring a snapshot leaves registration alone. After moving the app, save once with the option off and again with it on to update the path. See [platform registration](../internal/autostart).
+
+**Low quota notifications** are off by default. Saving the option for the first time requests permission. Choose 5%, 10% (default) or 20% for the threshold. The table and low-quota filter use the threshold even when notifications are off. Successful queries for the current CLI account can trigger one notification per quota window. Notifications never cause extra queries, switches or redemptions. See [notification rules](../internal/deck/notifications.go).
+
+Privacy mode masks email and workspace IDs in messages, previews and accessible names. It leaves credentials and backups intact. Transient feedback does not queue while hidden. Persistent issues remain available for action.
+
+### Shortcuts
+
+| Shortcut | Action |
 | --- | --- |
-| `⌘/Ctrl + R` | 刷新当前工作区 |
-| `⌘/Ctrl + ,` | 设置 |
-| `⌘/Ctrl + N` | 账号工作区中通过浏览器添加账号 |
-| `⌘/Ctrl + F` | 搜索当前工作区 |
-| `⌘/Ctrl + K` | 会话工作区中搜索会话 |
+| `⌘/Ctrl + R` | Refresh the active workspace |
+| `⌘/Ctrl + ,` | Open settings |
+| `⌘/Ctrl + N` | Add an account through the browser in Accounts |
+| `⌘/Ctrl + F` | Search the active workspace |
+| `⌘/Ctrl + K` | Search the list in Sessions |
 
-对话框打开或操作进行中停用快捷键，输入框内不触发添加账号。
+Dialogs and busy operations suspend these shortcuts. Typing in a field cannot trigger account creation.
 
-## 程序更新
+## App updates
 
-版本信息集中在设置的“关于”页，可查看与复制构建提交号、手动检查更新或关闭自动检查。自动检查开关点击“保存更改”后生效。手动检查与安装使用已保存代理，网络配置有未保存修改时需先保存；进入安装确认前，其他未保存设置也需保存或明确放弃。正式发布包启动后在后台定期检查，只接收本项目正式 Release；开发构建不自动检查或安装。具体调度和构建标记以 [`app.go`](../internal/app/app.go) 和 [`assets.go`](../assets.go) 为准。
+In **Settings → About**, inspect the version, copy the build commit, check manually or change automatic checks. Save to apply the preference. Manual checks and installation use the saved proxy. Save network changes first and resolve other drafts before confirming installation. Release builds periodically check for stable releases from this project. Development builds skip automatic checks and cannot install updates. See [scheduling](../internal/app/app.go) and [build flags](../assets.go).
 
-发现更新时不自动弹窗或唤起隐藏窗口，设置按钮显示更新标记。点击设置进入“关于”页，再点击新版本打开安装确认，更新日志默认显示，支持 Markdown 标题、列表与链接，长日志在窗口内滚动。内容来自目标版本的 GitHub Release 正文；旧版本正文为空时显示“此版本未提供更新日志”，可通过发布说明入口查看。确认后下载，下载期间可取消；完成后通过辅助进程退出、替换并重启。安装位置需可写。下载失败不退出，替换失败会尝试恢复旧程序；更新错误可在设置中查看，也可从发布说明手动下载。
+An update marks the settings gear without opening a dialog or bringing a hidden window forward. Open settings, select the new version under **About** and review the notes. The dialog renders headings, lists and links from the target GitHub Release, with scrolling for long notes and a message for missing notes.
 
-真实升级仍受系统签名、权限和运行库影响。macOS 未签名包可能被系统拦截，构建成功不代表已签名或公证。部署条件与验证范围见 [开发与发布](development.md)。
+Confirm to download. You can cancel during download. A helper replaces and restarts the application after exit. The installation directory must be writable. Download failures leave Deck running. If replacement fails, the helper tries to restore the previous app. Inspect errors in settings or download manually from the release page.
+
+Signatures, permissions and runtime libraries affect real upgrades. macOS may block unsigned packages. See [Development and releases](development.md) for verification limits.

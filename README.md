@@ -1,41 +1,45 @@
 # Codex Deck
 
-Codex Deck 是管理 Codex CLI 多个 ChatGPT 账号、套餐额度和重置卡，以及只读浏览本地会话的桌面应用。使用 Go、Wails、React 和 HeroUI，主题跟随系统。
+English · [简体中文](README.zh-CN.md)
 
-![Codex Deck 账号列表与操作菜单](docs/screenshots/accounts.png)
+Codex Deck is a desktop app for switching between ChatGPT accounts in Codex CLI, tracking usage limits and reset credits, and reading local sessions. Built with Go, Wails, React and HeroUI, it follows your system theme.
 
-## 核心能力
+![Accounts, remaining quota and the account menu](docs/screenshots/accounts.png)
 
-- 浏览器登录、重新登录，以及单账号 `auth.json` 导入、导出。
-- 同步 CLI 当前账号，编辑别名、搜索与排序，切换账号时写入 CLI 文件凭据。
-- 查看 5H、Weekly 剩余额度和恢复时间，后台刷新、缓存与认证失效提示。
-- 查询与确认使用重置卡，结果未确定时沿用原请求重试。
-- WebDAV 自动备份、按设备选择历史快照与整体恢复。
-- 隐私模式、单实例、托盘额度与账号切换、可选开机自启动和低额度通知。
-- 支持简体中文和英文，默认跟随系统，可在“设置 → 常规”切换。
-- 展示程序版本，检查正式版更新，确认后下载安装并重启。
-- 图形化配置 HTTP/HTTPS 代理，支持连接测试与保存后即时生效。
-- 本地会话搜索、项目与日期筛选、按轮次阅读、复制对话与恢复命令。
+## Features
 
-## 安装与使用
+- Sign in through your browser, renew a login or import and export a single account as `auth.json`.
+- See which account the CLI uses. Add aliases, search, sort and switch file credentials.
+- Track five-hour and weekly limits, reset times and cached usage. Get notified when quota runs low.
+- Inspect reset credits, confirm redemption and retry the original request if the outcome is uncertain.
+- Back up to WebDAV and restore a historical snapshot from a specific device.
+- Hide identities, switch accounts from the tray and optionally start at login.
+- Follow the system language or choose English or Simplified Chinese in **Settings → General**.
+- Check for releases and review the notes before installing an update.
+- Configure and test HTTP and HTTPS proxies for Deck and the CLI.
+- Search local sessions, filter by project and date, read conversations by turn and copy resume commands.
 
-从 [GitHub Releases](https://github.com/Sanjeever/codex-deck/releases) 下载对应平台的包，解压后运行。macOS 包包含完整 `.app`；Windows 和 Linux 包包含可执行文件。发布架构与运行依赖见 [开发与发布](docs/development.md)。
+![Session list and a conversation grouped by turn](docs/screenshots/sessions.png)
 
-在标题栏切换账号与会话工作区。添加账号后可查看额度与执行账号操作，会话页直接读取本机 Codex 记录。设置通过对话框打开，关闭窗口后仍驻留托盘，通过托盘“退出”结束进程。托盘不可用时，关闭窗口会退出，界面会提示原因。
+## Install and use
 
-应用配置、认证导入导出、CLI 切换、WebDAV 与桌面设置见 [使用指南](docs/usage.md)。配置和导出文件含明文登录凭据，请勿公开分享。
+Download the archive for your platform from [GitHub Releases](https://github.com/Sanjeever/codex-deck/releases), extract it and run the app. macOS archives contain an app bundle. Windows and Linux archives contain an executable. See [Development and releases](docs/development.md) for platform requirements.
 
-README 描述当前源码能力。某个安装包包含哪些功能，以对应发布标签与 Release Notes 为准。
+Switch between **Accounts** and **Sessions** in the title bar. Add an account to check its quota. You can also browse local sessions without signing in. Closing the window keeps Deck running in the tray. Choose **Quit** there to exit. If the tray is unavailable, Deck shows the error and closing the window quits the app.
 
-## 开发入口
+**Configuration files, backups and exported credentials contain plaintext secrets.** Keep them private. See the [user guide](docs/usage.md) for storage locations and account operations.
 
-先按 [开发与发布](docs/development.md) 准备工具链和平台依赖，再在仓库根目录启动完整应用。
+This README describes the current source tree. Check the tag and release notes for the features in a particular download.
+
+## Development
+
+Follow the [setup instructions](docs/development.md), then run the desktop app from the repository root.
 
 ```sh
 pnpm dev
 ```
 
-构建桌面应用或运行完整检查。
+To install frontend dependencies, build the app and run the full checks, use
 
 ```sh
 pnpm --dir frontend install --frozen-lockfile
@@ -43,24 +47,24 @@ pnpm build
 pnpm verify
 ```
 
-Linux 的 WebKitGTK 构建标签、桌面构建、版本 bump、发布和验证边界见开发文档。单独启动 Vite 不包含 Go 后端。
+See the development guide for Linux build tags, packaging, verification and releases. Vite alone runs without the Go backend.
 
-## 项目结构
+## Project layout
 
-| 位置 | 职责 |
+| Path | Responsibility |
 | --- | --- |
-| 根目录 Go 文件 | 程序入口、资源嵌入与构建信息 |
-| `internal/app` | Wails 绑定、窗口生命周期与系统交互 |
-| `internal/message` | 系统语言解析、桌面与前端共享的双语消息 |
-| `internal/deck` | 账号、认证、额度、持久状态与 WebDAV |
-| `internal/sessions` | 只读会话解析、本地检索与分页 |
-| `internal/autostart`、`internal/tray`、`internal/update`、`internal/network` | 自启动、托盘、程序更新与统一代理路由 |
-| `frontend/src` | 应用控制、账号与会话展示、对话框、消息和接口类型 |
-| `build`、`scripts`、`.github/workflows` | 平台打包资源、版本工具与发布工作流 |
+| `main.go`, `assets.go` | Entry point, embedded assets and build metadata |
+| `internal/app` | Wails bindings, window lifecycle and desktop integration |
+| `internal/message` | Locale selection and messages shared by Go and the frontend |
+| `internal/deck` | Accounts, credentials, quota, persistence and WebDAV |
+| `internal/sessions` | Read-only session parsing, search and pagination |
+| `internal/autostart`, `internal/tray`, `internal/update`, `internal/network` | Login items, tray, updates and proxy routing |
+| `frontend/src` | Application state, workspaces, dialogs, translations and bridge types |
+| `build`, `scripts`, `.github/workflows` | Packaging assets, automation and releases |
 
-## 文档入口
+## Documentation
 
-- [使用指南](docs/usage.md)：配置、用户操作与兼容性限制。
-- [架构与行为契约](docs/architecture.md)：设计理由、必须保留的约束与子系统边界。
-- [开发与发布](docs/development.md)：工具链、构建、验证和发布操作。
-- [AGENTS.md](AGENTS.md)：Coding Agent 的事实来源、上下文选择与完成标准。
+- [User guide](docs/usage.md) covers setup, workflows and compatibility limits.
+- [Architecture and behavior](docs/architecture.md) explains design decisions and subsystem boundaries.
+- [Development and releases](docs/development.md) covers toolchains, builds, checks and publishing.
+- [AGENTS.md](AGENTS.md) defines the repository conventions for coding agents.

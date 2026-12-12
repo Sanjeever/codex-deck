@@ -1,99 +1,105 @@
-# 架构与行为契约
+# Architecture and behavior
 
-本文记录设计意图、长期约束和行为边界，是架构决策的事实来源。具体实现、字段与默认值以代码和测试为准。发现实现偏离时，应判断并解决冲突，不能只把本文改成代码现状。
+English · [简体中文](architecture.zh-CN.md)
 
-## 职责与信任边界
+This document records design decisions, enduring constraints and behavior at subsystem boundaries. Code and tests define fields, defaults and implementation details. When the implementation diverges, investigate and resolve the conflict before revising the design.
 
-应用使用 Go、Wails 与 React。Go 持有凭据、执行业务 HTTP、持久化状态并与操作系统交互；前端通过 Wails 接收展示信息和发起用户操作。后台任务不能依赖窗口是否显示或 WebView 是否活跃，否则托盘驻留时会丢失刷新与通知能力。
+## Responsibilities and trust boundaries
 
-账号状态由本应用独立维护。可以交换标准 CLI 凭据文件，但不读取其他管理工具的数据格式，不通过 codex、app-server、curl 等子进程代办业务请求。这避免把业务能力绑定到外部工具的数据和进程生命周期，网络边界也能独立验证。更新辅助进程属于程序安装流程，不承担账号或接口业务。
+Go owns credentials, HTTP requests, persistence and operating system integration. React receives display data and invokes user actions through Wails. Background refresh and notifications must keep working when the window is hidden or the WebView is inactive.
 
-认证和后台接口以 [官方 Codex 源码](https://github.com/openai/codex) 为依据。内部接口不是稳定公共 API，必须核对实际协议并暴露不兼容错误，不能自行伪造成功结果。
+Deck maintains its own account state and exchanges standard CLI credential files. Depending on another manager's storage or invoking `codex`, `app-server` or `curl` to make requests would couple account operations to external processes and obscure network behavior. The update helper is strictly for installation.
 
-## 状态与存储
+Verify authentication and backend protocols against the [official Codex source](https://github.com/openai/codex). Internal endpoints can change. Expose incompatibilities instead of returning synthetic success.
 
-应用内部持久状态集中在一个明文 JSON 文件中，便于检查、迁移和整体恢复。账号、缓存、界面偏好和通知去重共同组成应用状态；系统凭据库、数据库、加密层、额外本地持久备份与日志不属于当前设计。WebDAV 历史快照属于用户配置的远端备份，不成为应用状态的第二份真相。自有 JSON 字段使用英文小写下划线命名。文件位置与用户配置见 [使用指南](usage.md)。
+## State and storage
 
-CLI 集成文件、自启动注册项、用户主动导出的凭据，以及安装更新的临时文件，属于明确的外部边界，不应再成为应用状态的第二份真相。自启动反映本设备实际注册，不能由恢复的账号备份伪造。
+A single plaintext JSON file keeps accounts, caches, UI preferences and notification deduplication together for inspection, migration and complete restore. Use lowercase English `snake_case` keys. The design excludes system credential storage, a database, encryption, extra local backup files and persistent logs. WebDAV snapshots are user-configured history. See the [user guide](usage.md) for locations.
 
-本机网络配置与语言偏好保存在同一应用状态文件中，均不参与 WebDAV 上传，恢复时保留本机值。不同设备的代理地址、监听端口、认证和桌面语言可能不同，恢复账号时应保留当前设备的使用环境。
+CLI files, login items, explicit credential exports and temporary installation files have separate owners. Startup settings must reflect the actual device registration. Restoring account data cannot manufacture a login item.
 
-Codex CLI 代理以当前 CLI 目录中的 `.env` 为唯一事实来源，不在 Deck 配置中保存副本，也不参与备份和恢复。只修改 HTTP/HTTPS 代理字段，保留其他变量与注释；保存前核对代理字段是否被外部修改，并基于最新文件编辑。CLI 文件写入与 Deck 设置分别保存并报告结果，避免一处失败被误报为全部成功。代理读取按需执行，不加载文件中的变量到 Deck 进程，也不把其他变量传给前端。
+Network settings and language live in the state file but stay out of WebDAV snapshots. Restore retains local values because proxy hosts, ports, credentials and desktop languages vary across devices.
 
-本地 Codex 会话是外部只读数据源，复用 CLI 根目录解析结果，读取其中的 `sessions`。会话、全文检索结果和分页状态只在内存中，不进入 Deck 的持久状态、状态广播或 WebDAV 快照，也不归属到当前 Deck 账号。读取接口只接受后端枚举的会话 ID，拒绝目录中的链接和越界路径；不启动 CLI，不读取会话引用的其他文件，不执行记录内容。
+The CLI proxy lives exclusively in the active CLI directory's `.env`. Read it on demand. Never load its variables into the Deck process or expose unrelated entries to the frontend. Before writing, check for conflicting proxy edits and modify only HTTP/HTTPS entries in the latest file, preserving comments and unrelated variables. Save and report CLI file changes separately from Deck settings. Backups exclude the file.
 
-“换号继续”在切换账号前重新读取所选会话，校验恢复 ID 与工作目录，再沿用账号切换流程。续接命令固定使用会话来源的 `CODEX_HOME` 与记录的工作目录；检测到共享后台服务时，命令先重启服务，成功后才恢复会话。命令按本机终端语法转义并由用户复制执行，Deck 不改写会话创建者、账号范围标记或 Codex 数据库。跨账号恢复能力取决于 Codex 当前版本与运行配置，不能把本地列表可见等同于 CLI 允许恢复。
+Sessions come from the same CLI root's `sessions` directory. They are read-only and independent of the selected account. Keep sessions, full-text results and pagination in memory, outside persistent state, broadcasts and snapshots. Accept only IDs enumerated by the backend. Reject links and paths escaping the directory. Never follow referenced files, execute content or start the CLI.
 
-数据变更串行保存，以临时文件替换目标文件并清理临时文件。保存失败不接受半份新状态；损坏配置报错，不静默重建、清空账号或用默认假数据替代。错误应可见，网络失败不撤销已经成功保存的本地操作。
+**Switch and resume** rereads the selected session and validates the resume ID and working directory before using the normal switch flow. The copied command pins the source `CODEX_HOME` and recorded directory. If a shared daemon is detected, the command restarts it and proceeds only on success. Escape for the host shell and let the user execute it. Preserve creator, scope flags and the Codex database. Whether a listed session can resume across accounts depends on the CLI version and configuration.
 
-## 账号身份与 CLI 集成
+Serialize writes, replace the destination through a temporary file and clean up temporary files. A failed write cannot commit partial state. Report damaged files without rebuilding them or substituting data. Network failures leave successful local writes intact.
 
-- 账号按稳定用户与工作区身份去重，不能只凭邮箱合并。重新登录目标身份不匹配时拒绝更新。
-- 浏览器登录采用授权码与 PKCE。取消登录应关闭回调监听。账号令牌留在 Go，前端只接收必要展示信息与确认标识。
-- 添加和导入账号只保存到本应用；删除前确认，只移除本地记录，不撤销授权、不删除 CLI 凭据、不自动切换其他账号。CLI 实际当前账号不能删除，提交操作时必须重新核对。
-- 当前标记来自 CLI 实际文件认证，不来自上次点击记录。切换仅通过文件凭据完成；改变非文件存储方式需明确确认，只修改有关配置，保留其他内容。集成路径尊重 CLI 环境配置，不写死用户目录，不管理 CLI 进程。切换后只探测共享后台服务的控制 socket 并提示用户重启，不启动、停止或重启该进程。
-- 凭据同步不写回 CLI。不同凭据仅在双方刷新时间有效且 CLI 时间严格更新时自动采用；时间相同或缺失不能证明先后，保留 Deck 凭据，避免覆盖主动登录、导入或恢复结果。令牌相同只采用较晚的已知刷新时间，不清除认证失效。启动、文件监听、查询与导出使用相同规则。
-- 令牌刷新仅在 CLI 与本次实际使用的凭据一致时安排写回，写回前再次核对令牌与刷新时间。身份相同不代表凭据相同，不能因此覆盖 CLI 中另一份登录凭据；刷新期间 CLI 变化时保留文件并报告结果已保存到 Deck。
-- 文件导入校验身份与必要令牌。相同凭据直接结束，不改写记录或触发备份；不同凭据须确认后更新，保留记录身份、别名和有效缓存。双方时间有效且导入时间更早时拒绝覆盖，时间相同或缺失允许用户确认，提交时再次核对。解析身份元数据不是服务端认证验证。
-- 导出复用 CLI 认证格式，只包含凭据，不混入应用设置。写入当前 CLI 认证文件需额外确认，应用自己的状态文件不得作为导出目标。
-- 永久认证失效保存为需要重新登录的状态并暂停自动请求；新登录或新凭据清除失效状态。临时网络错误不能据此判定授权撤销。
+## Accounts and CLI integration
 
-## 后台请求与并发
+- Deduplicate by stable user and workspace identity. Email alone is insufficient. Reject a mismatched identity when signing in again.
+- Use authorization code flow with PKCE and close the callback listener on cancellation. Keep tokens in Go. Send only necessary display data and confirmation IDs to React.
+- Adding and importing save to Deck. Confirm deletion and recheck the current CLI identity at commit time. Never delete that account. Deleting another local record leaves authorization and CLI credentials intact and does not switch accounts.
+- Derive the current account from actual CLI authentication files. Switching uses file credentials. Require explicit consent to change storage mode and preserve unrelated settings. Resolve paths from the CLI environment. After switching, probe only the shared daemon control socket and prompt for a restart. Deck never manages CLI processes.
+- Synchronization reads the CLI without writing it. Adopt different credentials only when both refresh timestamps are valid and the CLI time is strictly newer. Equal or missing times do not establish ordering. Preserve intentional login, import and restore results. For matching tokens keep the later known time and retain any invalid-authentication state. Startup, file watching, queries and exports follow the same rule.
+- Write refreshed tokens back only when the credentials used matched the CLI's. Recheck tokens and refresh time before writing. A matching account ID alone is insufficient. If the file changed, preserve it and report that the refreshed credentials were saved in Deck.
+- Validate imported identity and required tokens locally. Skip identical credentials without writing or triggering backup. Confirm replacements, preserve record ID, alias and valid caches, reject demonstrably older imports and recheck at commit time. Equal or missing timestamps permit confirmation. Parsing metadata cannot establish server acceptance.
+- Export only CLI authentication fields. Require additional confirmation to overwrite the active CLI file and reject Deck's own state file as a destination.
+- Persist permanent authentication failures and suspend automatic requests for that account until new credentials or sign-in clear the condition. Treat transient network errors separately.
 
-认证、额度、重置卡、WebDAV 和程序更新共用 Go 代理路由。默认模式沿用代理环境变量，直连模式忽略这些变量，自定义模式使用明确配置的 HTTP/HTTPS 代理；不读取系统代理或 PAC，也不因代理失败静默直连。外部浏览器的网络设置不由应用代理控制。
+## Background requests and concurrency
 
-代理变更先校验并成功保存，再对新请求生效。已发出的请求继续使用原传输，不能为热切换中断令牌交换。连接测试使用待保存配置与不带账号令牌的 HTTPS 请求，不改变已保存路由。
+Authentication, usage, reset credits, WebDAV and updates share Go proxy routing. The default route honors environment variables. Direct mode ignores them. Custom mode uses the chosen HTTP/HTTPS proxy. Never read OS proxy settings or PAC files, or silently bypass a failed proxy. The external browser controls its own network.
 
-后台调度负责缓存周期与额度恢复时间。额度恢复必须再次查询服务端，不能把本地缓存直接改为满额；窗口隐藏后仍继续调度。CLI 目录监听只同步本地状态，不额外请求用量，并需捕获认证文件的原子替换。
+Validate and persist changes before applying them to new requests. Existing transports must finish in-flight operations, especially token exchanges. Connection tests use the draft route and a token-free HTTPS request without changing the saved route.
 
-账号业务操作或对话框暂停新的自动查询，并取消可中断的自动用量请求。已发出的令牌交换继续完成并保存，避免丢失轮换后的凭据。网络等待不占用账号状态锁，状态推送不关闭对话框或重置用户草稿。
+The scheduler tracks cache age and reset deadlines even while hidden. Query the server to confirm resets rather than filling the cache locally. Watch the CLI directory for atomic authentication-file replacement and sync locally without requesting usage.
 
-会话枚举、解析、内容检索与详情读取使用独立服务，不占用账号状态锁，不调用账号刷新或暂停自动调度。首次进入会话工作区、筛选、搜索与显式刷新才读取文件，不增加常驻监听或后台扫描。列表摘要、详情索引与检索结果分开缓存，按文件身份、大小和修改时间失效；搜索不淘汰详情索引，同一查询的后续分页复用检索结果。文件读取不占用共享缓存锁，列表、详情与会话内查找分别取消过期请求，应用退出统一取消。详情事件和长文本分段传给 WebView，查找覆盖该文件的全部可读记录。未完成尾行与坏行分别报告，未知事件、读取上限与部分文件失败不能静默跳过；支持范围见使用指南。
+Account operations and dialogs suspend new automatic queries and cancel interruptible usage reads. Complete and persist token exchanges already sent to avoid losing rotated credentials. Never hold the account state lock while waiting on the network. Background pushes preserve dialogs and drafts.
 
-恢复后与删除后保留用户选择的账号范围，自动调度不能立即重新加入已移除账号。恢复时记录 CLI 实际身份，避免尚未处理的文件监听事件重新导入恢复移除的账号。显式刷新、重启与后来切换到另一 CLI 身份的操作边界见使用指南。
+An independent session service enumerates, parses, searches and reads details without account locks, refreshes or scheduler pauses. Read on first entry, filter changes, search and explicit refresh. Avoid persistent watchers and background scans. Cache summaries, detail indexes and results separately. Invalidate on file identity, size or modification time changes. Searches retain detail indexes and reuse results across pages. Keep file I/O outside the shared cache lock. Cancel obsolete list, detail and find requests independently and cancel everything on shutdown.
 
-用量按窗口时长识别并展示剩余比例。失败保留有效缓存和查询时间；缺失窗口或卡片数量显示未知，未知与过期明确区分，不能把未知额度排序为满额。单账号失败不应阻止其他账号查询。
+Page events and long text into the WebView while searching all readable records. Distinguish unfinished tails from malformed lines. Surface unknown events, size limits and partial failures. See [supported formats](usage.md#file-support-and-limits).
 
-重置卡消费须确认账号与操作，请求标识持久保存。结果未确定时沿用原标识，不能因重试消费另一张卡。区分服务端结果，消费后重新查询，不在本地伪造额度。
+Respect account removal after deletion and restore. Record the actual CLI identity at restore time so pending watcher events cannot immediately reimport a removed account. Explicit refresh, restart and later identity changes follow the user guide.
 
-## WebDAV 与整体恢复
+Identify quota windows by duration and display remaining percentages. Preserve valid caches and timestamps on failure. Distinguish missing values from stale data. Unknown values cannot sort as full quota. One account's failure must not prevent other queries.
 
-远端在配置地址下的 `codex-deck` 目录追加独立明文快照，不加密、压缩、限制数量或自动清理。文件名包含 UTC 毫秒时间、适合文件名的 hostname 和短随机标识，文件内记录备份时间与原始 hostname。每次上传记录当前设备来源，不能继承恢复文件中的来源信息。保留历史用于避免多设备覆盖和支持回溯，不代表设备间自动同步或合并；较晚上传的快照也可能包含较旧状态。
+Confirm the account and redemption, persist the request ID and reuse it after uncertain outcomes to avoid consuming another credit. Preserve distinct server results and query usage again after redemption.
 
-账号、凭据和可跨设备恢复的设置发生语义变化时触发自动备份。单独修改本机设置或刷新缓存不触发上传，备份状态变化也不产生备份循环。上传串行执行，合并等待期间的旧快照，网络不阻塞用户编辑。失败不撤销本地变更，不增加后台自动重试。首次配置已有备份也创建新快照，应用不提供覆盖历史文件的操作。
+## WebDAV and restore
 
-独立文件名避免设备共同更新一个远端文件。创建仍携带 `If-None-Match: *`，不把备份成功绑定到服务端 ETag。列表通过 WebDAV 库读取目录元数据，按时间倒序展示，选中后才下载凭据。后端只接受本次枚举的文件 ID；旧版固定文件保留在原位置并可恢复，缺少 hostname 时明确显示未知设备。
+Append independent plaintext snapshots in `codex-deck/` below the configured directory. Deck applies no encryption, compression, count limit or pruning. Filenames combine UTC milliseconds, a filename-safe hostname and a short random suffix. Record the backup time and original hostname inside. Each upload identifies its own device, regardless of any previous restore. History prevents devices overwriting each other and permits rollback. A newer upload may contain older data. There is no automatic merge or device synchronization.
 
-恢复先选择文件，再下载、校验并展示来源、备份时间、服务端更新时间和账号差异。确认时重新读取同一文件并比较预览时的原始内容，文件被修改、删除或读取失败时拒绝恢复。取消或失败不改变本地数据。成功后整体替换备份管理的状态，保留本机网络配置和语言偏好，不合并账号、不写 CLI、不自动回传；恢复前的上传、查询或确认结果不得改写新状态。历史凭据可能已经失效，文件保留不保证账号仍可认证。
+Changes to accounts, credentials or portable settings trigger automatic backups. Device-only edits, cache refreshes and backup status changes do not. Serialize uploads and coalesce queued snapshots without blocking edits. Failure preserves local state without automatic retries. Even initial configuration with existing history creates a new snapshot. The UI never overwrites history.
 
-## 桌面与展示
+Send `If-None-Match: *` on creation without requiring an ETag. Use the WebDAV library to list metadata newest first. Download credentials only on selection. Accept only IDs from the current listing. Preserve legacy files at their original location and mark absent hostnames as unknown.
 
-自定义标题栏承载工作区导航。macOS 保留原生窗口按钮，Windows 和 Linux 使用无边框窗口。可拖动区域排除导航、工具和窗口按钮，关闭操作统一经过桌面生命周期处理，保持托盘驻留语义。
+Validate the chosen file and preview source, backup time, server modification time and account differences. On confirmation, reread it and compare the raw contents. Reject changes, deletion or read failure. Cancellation or failure leaves local state untouched. Success replaces the managed state, retaining local network and language. Do not merge accounts, write the CLI or re-upload automatically. Earlier uploads, queries and pending confirmations must never overwrite restored state. Historical credentials may have expired.
 
-Go 在托盘启动前解析系统语言与本机偏好，向前端提供偏好和实际语言。设置成功写入后再切换语言，确保窗口、托盘和后台通知使用同一选择。应用定义的错误通过 Wails 传递消息键与展示参数，前端和 Go 共用双语消息资源。用户数据与外部返回的原文不作为翻译键。
+## Desktop and presentation
 
-单主窗口，通过顶部“账号 / 会话”切换工作区，没有全应用常驻侧边栏，设置采用对话框。账号工作区以表格为主体；会话工作区采用左列表、右详情，窄视口切换列表与详情。这样给本地历史浏览足够阅读空间，同时保持账号操作的简单结构。工作区切换保留账号控制器、订阅和草稿；搜索、刷新快捷键路由到当前工作区，会话页不触发添加账号。
+The title bar contains workspace navigation. Keep native window controls on macOS and frameless windows on Windows and Linux. Exclude navigation, tools and window controls from drag regions. Route close actions through the desktop lifecycle to preserve tray behavior.
 
-使用 HeroUI 与 Tailwind，主题跟随系统，优先清楚间距、中性色、小圆角和少量强调色，尽量不用分隔线。不添加装饰背景、营销文案、无关动画、欢迎语、功能介绍、统计卡片或常驻操作说明。字段标签、错误、进度、空状态和确认文字保持简短。套餐来自认证或服务端，不提供手动编辑。
+Go resolves system and device language before starting the tray and provides both preference and effective locale to React. Apply changes after a successful write so the window, tray and notifications agree. Application errors can cross Wails as message keys and display parameters. Go and React share bilingual messages. Treat user data and external responses as literal text.
 
-设置按常规、网络、备份、关于分组，草稿由窗口统一持有，保存入口覆盖所有标签页，避免局部保存被误认为全部保存。网络、WebDAV 与设置页偏好一次写入本地状态，保留账号、隐私及排序等其他状态；成功写入后才切换代理和安排必要的备份。系统自启动独立修改，部分失败明确显示已保存范围，不能声称全部成功。切换标签页和后台推送不覆盖草稿，离开窗口或进入其他确认流程前需处理未保存修改。
+Use one main window with **Accounts** and **Sessions** in the title bar and settings in a dialog. Accounts uses a table. Sessions places the list beside the details, switching between them at narrow widths. Preserve the account controller, subscriptions and drafts across workspace changes. Route search and refresh to the active workspace. Disable add-account shortcuts in Sessions.
 
-隐私模式只影响展示，需覆盖邮箱、工作区、消息、恢复与导入导出预览，以及可访问性标签。常规操作成功由更新后的界面反馈，不额外弹出确认；复制、CLI 重启要求和消费结果保留必要消息。后台错误保留简短状态和入口，不同时弹出消息；设置保存与连接测试错误在操作位置展示。窗口隐藏时不积压临时消息，保存失败不清空输入。
+Use HeroUI and Tailwind with the system theme, clear spacing, neutral colors, small radii and restrained accents. Avoid decorative backgrounds, marketing copy, unnecessary animation, welcome panels, statistics cards and permanent instructions. Keep labels, progress, errors, empty states and confirmations short. Plans come from authentication or the service and cannot be edited manually.
 
-会话工作区默认展示对话，工具过程、记录摘要与完整元数据按需展开，让阅读空间优先留给请求和回复。内容搜索命中可切换到全部记录并展开目标；折叠不改变搜索范围，不删除或静默忽略未知事件与读取问题。会话标题、项目、匹配摘要、正文、工具输出和错误沿用已知账号身份的展示隐藏规则，高亮在隐藏之后生成，并用普通 React 文本与 `pre` 展示。隐私模式不保证自动识别任意源码或秘密。对话复制独立读取完整分页与长文本，保留读取提示并在写入剪贴板前应用当前隐私规则，失效操作不得复制旧内容。恢复命令来自记录中有效的 Codex UUID，不使用 Deck 文件编号，不执行 CLI。工具成功、失败只根据记录中的明确状态判断，缺失状态保留未知；模型、日期与轮次不填演示默认值，也不把 token 数换算成额度或费用。
+General, Network, Backup and About share one draft and one save action. Write network, WebDAV and settings preferences together, preserving accounts, privacy and sorting. Apply routes and schedule backups only after success. Handle login items independently and identify partial saves. Neither tab switches nor state pushes replace drafts. Resolve unsaved changes before leaving or opening another confirmation flow.
 
-托盘使用已有账号服务展示额度、刷新当前账号与手动切换，状态更新由 Go 驱动，不能依赖隐藏窗口中的前端事件。托盘与窗口业务操作互斥，操作前暂停自动请求，结束后按窗口暂停状态恢复调度。托盘提交时重新读取 CLI 当前身份与存储方式；改变非文件存储方式须唤起窗口确认。菜单的过期标记按本地时间更新，不增加服务端查询，隐私规则覆盖菜单与错误。托盘忙碌和操作结果只在本次运行中保留。
+Privacy affects presentation, including email, workspaces, messages, restore and import/export previews and accessible labels. Routine successes update the view directly. Keep necessary feedback for copying, CLI restarts and redemption outcomes. Show background errors in place without duplicate popups. Show save and connection errors near the action. Never queue transient messages while hidden or erase failed input.
 
-单实例避免并行修改同一份状态。正常关闭保存窗口状态并隐藏，显式退出结束后台任务；托盘不可用时保留窗口和错误，关闭应能退出，避免用户失去入口。系统自启动仅作用于当前用户，隐藏启动与手动启动有不同的唤起意图。
+Sessions prioritize conversation. Expand tools, summaries and metadata on demand. Search can switch to all events and reveal a match. Collapsing content cannot narrow search or hide unknown records and read issues permanently. Mask known identities in titles, projects, snippets, bodies, output and errors before highlighting. Render plain React text and `pre`. Arbitrary secrets may still appear.
 
-表格警示色、额度不足筛选与通知共用低额度阈值，边界包含等于阈值。低额度通知默认关闭，仅在当前账号成功查询后判断，按额度窗口去重并持久保存。通知不包含账号身份，不增加查询、不自动切换、不消费重置卡。
+Copy reads all necessary pages and fragments independently, includes read issues and applies current privacy rules before writing. Reject obsolete results. Resume commands use a valid recorded Codex UUID, never the internal file identifier. Derive success and failure only from explicit tool statuses. Preserve unknowns and missing models, dates or turns. Token counts cannot establish quota or cost.
 
-## 发布与程序更新
+The Go tray uses the account service and works without WebView events. Tray and window operations are mutually exclusive. Pause automatic requests before tray work and respect the window pause state afterwards. Recheck the CLI identity and store at commit time. Bring the window forward to confirm storage changes. Update stale labels locally without queries. Apply privacy rules to menu items and errors. Tray operations and their results live only for the current run.
 
-应用版本、系统版本信息、发布标签与附件应一致，具体定义与发布操作见 [开发与发布](development.md)。发布任务应在全部目标构建完成后公开完整 Release，避免客户端发现缺少本平台安装包的版本。
+A single instance prevents concurrent writes. Closing saves window state and hides the window. Explicit quit ends background work. If the tray is unavailable, show the window and error and allow close to exit. Start at login is per user and starts hidden. Manual launches request a visible window.
 
-更新日志以仓库中的 `docs/releases/<version>.md` 为事实来源，与版本文件一并提交。bump 和发布检查要求日志存在且非空；发布流程原样上传为 GitHub Release 正文，应用通过已有更新接口读取正文，避免维护独立日志接口或多份内容。
+Table warnings, the low-quota filter and notifications use the same inclusive threshold. Notifications default to off. Check only successful queries for the actual current account and persist deduplication per window. Exclude identity from notifications and never trigger extra queries, account switches or redemption.
 
-自动检查与账号刷新是独立任务，发现新版本只标记设置入口，不自动打开对话框，避免打断当前操作。用户打开更新窗口后默认展示目标版本日志，以 Markdown 渲染并忽略原始 HTML；空正文明确显示未提供日志，不阻止用户选择安装。安装须由用户主动打开更新并确认，开发构建不能自动替换自身。只安装本项目正式发布中匹配平台的附件；下载失败不退出，下载阶段允许取消。
+## Releases and updates
 
-安装辅助进程等待旧程序完成退出后替换，再启动新版本。更新不改变账号数据、CLI 凭据或自启动路径，替换失败应尽量恢复原程序并暴露错误。能启动子进程不等于新程序已成功运行，实际恢复与重启能力须在目标平台验证。签名、系统安装权限和运行库属于真实部署条件，不能由本地测试代替。
+Keep application version, OS product version, tag and assets consistent. Publish the complete release after every target finishes so clients can find a compatible asset. See [Development and releases](development.md).
+
+Commit `docs/releases/<version>.md` with the version files. Both bump and release checks require nonempty notes. Publish the file verbatim as the GitHub Release body and read it through the existing update API.
+
+Automatic checks run independently of account refresh. Mark settings without interrupting the user. Show target notes by default in the update dialog. Render Markdown and ignore raw HTML. Missing notes do not prevent installation. Require user confirmation and a matching asset from a stable release of this repository. Development builds cannot replace themselves. Downloads are cancellable and failure leaves the app running.
+
+The helper waits for the previous process to exit before replacing and restarting the app. Preserve account data, CLI credentials and the startup path. Attempt rollback on replacement failure and surface errors. Verify actual restart and recovery on the target OS. Spawning a child alone cannot prove startup, signing, installation permissions or runtime compatibility.
