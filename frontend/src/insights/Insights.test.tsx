@@ -116,6 +116,35 @@ it('切换工具分组时保留日期并同步趋势、分布和相关会话', a
   expect(button('用户请求').getAttribute('aria-pressed')).toBe('true');
 });
 
+it('排行榜和相关会话独立翻页，修改筛选或搜索后显示首批匹配项', async () => {
+  const sessions = Array.from({ length: 12 }, (_, i) => ({
+    ...sample,
+    session: { ...sample.session, id: String(i), project: 'project-' + i, title: 'task-' + i },
+  }));
+  stubBackend({
+    GetState: async () => createState(),
+    SetAutomaticPaused: async () => {},
+    SessionInsights: async () => ({ sessions, issues: [], missing: false }),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '洞察' }));
+  const next = await screen.findByRole('button', { name: '项目 · 下一页' });
+  fireEvent.click(next);
+  expect(screen.queryByTitle('project-0')).toBeNull();
+  expect(screen.getByText('task-0')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /相关会话.*下一页/ }));
+  expect(screen.queryByText('task-0')).toBeNull();
+  const search = screen.getByRole('textbox', { name: '搜索相关会话' });
+  fireEvent.change(search, { target: { value: 'task-0' } });
+  expect(screen.getByText('task-0')).toBeTruthy();
+  fireEvent.keyDown(search, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: /相关会话.*下一页/ }));
+  fireEvent.click(screen.getByRole('button', { name: '项目 · 上一页' }));
+  fireEvent.click(screen.getByTitle('project-0'));
+  expect(screen.getByText('task-0')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /相关会话.*下一页/ })).toBeNull();
+});
+
 it('打开洞察才读取记录，日期联动、隐私、快捷键和会话跳转共用真实界面', async () => {
   const state = createState();
   state.preferences.privacy = true;

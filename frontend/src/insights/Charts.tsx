@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { locale, t } from '../i18n';
 import { type Counts, weekday } from './metrics';
+import { PagedList } from './PagedList';
 
 export function number(value: number) {
   return value.toLocaleString(locale());
@@ -29,44 +30,49 @@ export function Ranking({
   ordered?: boolean;
 }) {
   const max = maximum(counts);
-  const [expanded, setExpanded] = useState(false);
   const entries = [...counts].sort(([a, n], [b, m]) =>
     ordered ? parseInt(a) - parseInt(b) : m - n,
   );
+  const rank = ([key, value]: [string, number]) => (
+    <button
+      key={key}
+      title={label(key)}
+      className="insight-rank"
+      disabled={!key}
+      aria-pressed={!!key && key === selected}
+      onClick={() => select(key === selected ? '' : key)}
+    >
+      <span className="truncate">{label(key)}</span>
+      <span className="h-1.5 rounded-xs bg-secondary">
+        <i
+          className="block h-full rounded-xs"
+          style={{ width: (max ? value / max : 0) * 100 + '%' }}
+        />
+      </span>
+      <span className="text-right">{number(value)}</span>
+    </button>
+  );
+  if (ordered)
+    return (
+      <section className="insight-lengths">
+        <h3>{title}</h3>
+        {entries.map(rank)}
+        {!entries.length && <p>{t('insights:empty')}</p>}
+      </section>
+    );
   return (
     <section>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3>{title}</h3>
-        {action}
-      </div>
-      {entries.slice(0, expanded ? undefined : 5).map(([key, value]) => (
-        <button
-          key={key}
-          title={label(key)}
-          className="insight-rank"
-          disabled={!key}
-          aria-pressed={!!key && key === selected}
-          onClick={() => select(key === selected ? '' : key)}
-        >
-          <span className="truncate">{label(key)}</span>
-          <span className="h-1.5 rounded-xs bg-secondary">
-            <i
-              className="block h-full rounded-xs"
-              style={{ width: (max ? value / max : 0) * 100 + '%' }}
-            />
-          </span>
-          <span className="text-right">{number(value)}</span>
-        </button>
-      ))}
-      {!entries.length && <p>{t('insights:empty')}</p>}
-      {entries.length > 5 && (
-        <button
-          className="text-xs text-muted-foreground mt-1"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? t('insights:less') : t('insights:more')}
-        </button>
-      )}
+      <PagedList
+        title={title}
+        action={action}
+        items={entries}
+        rowHeight={22}
+        resetOn={counts}
+        selectedIndex={entries.findIndex(([key]) => key === selected)}
+        empty={t('insights:empty')}
+      >
+        {rank}
+      </PagedList>
     </section>
   );
 }
@@ -77,7 +83,7 @@ export function Daily({ days, counts, selected, select }: { days: string[] } & C
   const label = (day: string) => day + ' · ' + (counts.has(day) ? number(counts.get(day)!) : '—');
   return (
     <>
-      <div className="flex items-center justify-between text-xs text-muted-foreground h-6">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>{counts.size ? t('insights:peak', { value: number(max) }) : ''}</span>
         <span>{active && label(active)}</span>
       </div>
@@ -100,7 +106,7 @@ export function Daily({ days, counts, selected, select }: { days: string[] } & C
           </button>
         ))}
       </div>
-      <div className="flex justify-between text-[11px] text-muted-foreground mt-2">
+      <div className="flex justify-between text-[11px] text-muted-foreground">
         {Array.from({ length: 5 }, (_, i) => days[Math.round((i * (days.length - 1)) / 4)]).map(
           (day) => (
             <span key={day}>{day.slice(5)}</span>
@@ -126,8 +132,10 @@ export function Heatmap({ counts, days, selected, select }: ChartProps & { days?
   const tiles = days ?? Array.from({ length: 168 }, (_, i) => (i % 7) + '-' + Math.floor(i / 7));
   const labels = Array.from({ length: 7 }, (_, i) => weekdayName(i));
   return (
-    <section>
-      <h3>{t(days ? 'insights:calendar' : 'insights:hours')}</h3>
+    <section className="insight-heatmap">
+      <h3 className={days ? 'sr-only' : undefined}>
+        {t(days ? 'insights:calendar' : 'insights:hours')}
+      </h3>
       <div
         className="insight-heat"
         style={{ gridTemplateColumns: '36px repeat(' + columns + ',minmax(0,1fr))' }}

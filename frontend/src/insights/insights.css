@@ -1,24 +1,16 @@
-.insight-results,
-:root:has(.insights-workspace:not([hidden])) {
-  --insight-thumb: color-mix(in oklch, var(--foreground) 24%, transparent);
-
-  @supports selector(::-webkit-scrollbar) {
-    &::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    &::-webkit-scrollbar-thumb {
-      background: var(--insight-thumb);
-      border-radius: 6px;
-    }
-    &::-webkit-scrollbar-thumb:hover {
-      background: var(--muted);
-    }
-  }
-  @supports not selector(::-webkit-scrollbar) {
-    scrollbar-width: thin;
-    scrollbar-color: var(--insight-thumb) transparent;
-  }
+.app-shell:has(.insights-workspace:not([hidden])) {
+  height: calc(100dvh - 52px);
+  padding-block: clamp(6px, 1.5vh, 14px);
+  display: flex;
+  flex-direction: column;
+}
+.insights-workspace:not([hidden]),
+.insights,
+.insight-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 .insights {
   font-variant-numeric: tabular-nums;
@@ -28,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: clamp(6px, 1.5vh, 12px);
 }
 .insight-filters select {
   max-width: 21%;
@@ -42,8 +34,12 @@
   cursor: pointer;
 }
 .insight-layout {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(240px, 25vw, 320px);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(252px, 25vw, 320px);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -51,48 +47,98 @@
 .insight-plots {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
+  grid-template-rows: 1.25fr 1fr 1fr clamp(44px, 10cqh, 68px);
 }
 .insight-plots > section {
-  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(5px, 1.8cqh, 18px) clamp(12px, 1.6vw, 22px);
   border-bottom: 1px solid var(--border);
   min-width: 0;
+  min-height: 0;
 }
 .insight-plots > section:nth-child(even) {
   border-right: 1px solid var(--border);
 }
-.insight-plots > section:last-child {
+.insight-plots > .insight-lengths {
   grid-column: 1/-1;
   border: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(6px, 1.2vw, 18px);
+  padding-block: 4px;
+}
+.insight-lengths h3 {
+  flex: none;
+}
+.insight-lengths .insight-rank {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 3px 5px;
+  max-width: 24%;
+}
+.insight-lengths .insight-rank span:nth-child(2) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 4px;
+}
+.insight-lengths .insight-rank span:last-child {
+  min-width: 0;
+  font-weight: 550;
+}
+.insight-lengths .insight-rank span:first-child {
+  color: var(--muted);
 }
 .insight-trend {
   grid-column: 1/-1;
+  gap: clamp(2px, 0.65cqh, 8px);
 }
 .insights h3 {
   font-weight: 550;
   font-size: 13px;
-  margin-bottom: 10px;
 }
-.insights p:not([role='alert']) {
+.insight-list-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin-bottom: clamp(1px, 0.7cqh, 8px);
+}
+.insight-list-header h3 {
+  margin-right: auto;
+}
+.insight-page {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.insights p:where(:not([role='alert'])) {
   font-size: 12px;
   color: var(--muted);
 }
 .insight-sessions {
-  position: sticky;
-  top: 52px;
-  max-height: calc(100dvh - 54px);
+  padding: 14px 10px 8px;
+  gap: 10px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--border);
 }
+.insight-sessions .insight-list-header {
+  padding-left: 5px;
+  gap: 2px;
+}
 .insight-result {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 10px;
+  gap: 2px 10px;
+  align-content: center;
   text-align: left;
   width: 100%;
-  padding: 10px;
+  padding: 4px 6px;
   border-radius: 6px;
 }
 .insight-result:hover,
@@ -105,7 +151,6 @@
   width: 100%;
   gap: 10px;
   align-items: center;
-  height: 28px;
   text-align: left;
   font-size: 12px;
   border-radius: 4px;
@@ -122,7 +167,8 @@
 }
 .insight-bars {
   display: flex;
-  height: 144px;
+  flex: 1;
+  min-height: 0;
   border-bottom: 1px solid var(--border);
   align-items: stretch;
   background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 25%);
@@ -147,47 +193,84 @@
 .insight-bars button:is(:hover, :focus-visible, [aria-pressed='true']) i {
   background: var(--foreground);
 }
+.insight-heatmap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 .insight-heat {
+  flex: 1;
+  min-height: 0;
   display: grid;
+  grid-template-rows: 14px repeat(7, minmax(0, 1fr));
   gap: 3px;
   font-size: 10px;
-  line-height: 14px;
   white-space: nowrap;
   color: var(--muted);
-  margin-top: 10px;
+  line-height: 1;
+}
+.insight-heat span {
+  align-self: center;
+  line-height: 12px;
 }
 .heat-cell {
-  height: 14px;
   border-radius: 2px;
 }
 .heat-cell:is(:hover, [aria-pressed='true']):enabled {
   outline: 1.5px solid var(--foreground);
   outline-offset: 1px;
 }
-@media (max-width: 970px) {
-  .insight-plots > section {
-    padding: 14px;
+@container (height < 480px) {
+  .insight-heat span:nth-child(7) {
+    align-self: end;
   }
+  .insight-plots > section {
+    padding-block: 4px;
+  }
+  .insight-sessions {
+    padding-block: 8px 4px;
+    gap: 5px;
+  }
+  .insight-metrics strong {
+    font-size: 19px;
+  }
+  .insight-metrics button {
+    height: 26px;
+  }
+  .insight-trend {
+    gap: 1px;
+  }
+}
+@container (height < 540px) or (width < 960px) {
   .insight-heat {
     gap: 2px;
+  }
+  .insight-metrics button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+}
+@container (width < 960px) {
+  .insight-sessions .insight-list-header h3 {
+    font-size: 12px;
+  }
+  .insight-metrics > div {
+    gap: 4px;
+  }
+  .insight-metrics strong {
+    font-size: 17px;
+  }
+  .insight-metrics button {
+    padding-inline: 5px;
+  }
+  .insight-metrics p {
+    font-size: 11px;
   }
   .insight-rank {
     gap: 6px;
   }
-}
-@media (max-width: 760px) {
-  .insight-layout,
-  .insight-plots {
-    display: block;
-  }
-  .insight-filters {
-    flex-wrap: wrap;
-  }
-  .insight-filters select {
-    max-width: 45%;
-  }
-  .insight-sessions {
-    position: static;
-    max-height: none;
+  .insight-lengths .insight-rank {
+    padding-inline: 2px;
   }
 }

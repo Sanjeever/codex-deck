@@ -42,5 +42,6 @@
   "longest": "Most requests",
   "partial": "Recorded responses only",
   "more": "Show more",
-  "less": "Show less"
+  "previousPage": "{{title}} · Previous page",
+  "nextPage": "{{title}} · Next page"
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw, ArrowUpRight, Network, ChartColumn } from 'lucide-react';
 import { AgentTree } from './AgentTree';
+import { PagedList } from './PagedList';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { IconButton } from '../app/IconButton';
@@ -25,7 +26,6 @@ export function Insights({
   const [selection, setFilters] = useState(defaults);
   const [metric, setMetric] = useState<Metric>('requests');
   const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(40);
   const [tree, setTree] = useState(false);
   const data = c.report?.sessions;
   const options = useMemo(() => {
@@ -70,7 +70,6 @@ export function Insights({
     [data, days, filters, metric],
   );
   function change(patch: Partial<Filters>) {
-    setLimit(40);
     setFilters({ ...filters, day: '', hour: '', tool: '', length: '', ...patch });
   }
   const project = (key: string) => safeText(projectLabel(key, options.projects));
@@ -240,12 +239,18 @@ export function Insights({
               <div className="insight-layout">
                 <div className="insight-plots">
                   <section className="insight-trend">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-3">
-                        <strong className="text-2xl tracking-tight font-semibold">
+                    <div className="insight-metrics flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <strong
+                          className="truncate text-2xl tracking-tight font-semibold"
+                          title={result.active ? number(result.total) : undefined}
+                        >
                           {result.active ? number(result.total) : '—'}
                         </strong>
-                        <p>{t('insights:active', { count: result.active })}</p>
+                        <div className="shrink-0">
+                          <p>{t('insights:active', { count: result.active })}</p>
+                          {metric === 'tokens' && <p>{t('insights:partial')}</p>}
+                        </div>
                       </div>
                       <div className="flex gap-1">
                         {(['requests', 'tokens', 'tools'] as const).map((m) => (
@@ -264,7 +269,6 @@ export function Insights({
                         ))}
                       </div>
                     </div>
-                    {metric === 'tokens' && <p>{t('insights:partial')}</p>}
                     {result.daily.size ? (
                       annual ? (
                         <Heatmap
@@ -282,11 +286,13 @@ export function Insights({
                         />
                       )
                     ) : (
-                      <div className="py-14 text-center text-muted-foreground">{empty}</div>
+                      <div className="flex-1 grid place-items-center text-muted-foreground">
+                        {empty}
+                      </div>
                     )}
                     {longest && (
                       <button
-                        className="flex items-center gap-2 w-full mt-4 text-xs"
+                        className="flex items-center gap-2 w-full text-xs"
                         onClick={() => open(longest.session)}
                       >
                         <span className="text-muted-foreground">{t('insights:longest')}</span>
@@ -345,24 +351,27 @@ export function Insights({
                   />
                 </div>
                 <aside className="insight-sessions">
-                  <div className="p-4 pb-2">
+                  <div className="px-1">
                     <Input
                       ref={c.search}
                       value={query}
-                      onChange={(e) => {
-                        setLimit(40);
-                        setQuery(e.target.value);
-                      }}
+                      onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') setQuery('');
                       }}
                       placeholder={t('insights:search')}
                       aria-label={t('insights:search')}
                     />
-                    <h3 className="mt-4">{t('insights:results', { count: rows.length })}</h3>
                   </div>
-                  <div className="insight-results overflow-y-auto px-2 pb-2">
-                    {rows.slice(0, limit).map(({ session, value, latest }) => (
+                  <PagedList
+                    key={needle}
+                    resetOn={filters}
+                    title={t('insights:results', { count: rows.length })}
+                    items={rows}
+                    rowHeight={50}
+                    empty={t('sessions:noResults')}
+                  >
+                    {({ session, value, latest }) => (
                       <button
                         key={session.id}
                         className="insight-result"
@@ -374,14 +383,8 @@ export function Insights({
                           {project(session.project)} · {latest}
                         </span>
                       </button>
-                    ))}
-                    {rows.length > limit && (
-                      <Button size="sm" variant="ghost" onClick={() => setLimit(limit + 40)}>
-                        {t('sessions:moreSessions')}
-                      </Button>
                     )}
-                    {!rows.length && <p className="px-2">{t('sessions:noResults')}</p>}
-                  </div>
+                  </PagedList>
                 </aside>
               </div>
             </>
