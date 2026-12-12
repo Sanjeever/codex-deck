@@ -3,6 +3,7 @@ package app
 import (
 	"io/fs"
 	"os"
+	"runtime"
 	"strconv"
 
 	"codex-deck/internal/autostart"
@@ -11,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
 type BuildInfo struct {
@@ -59,6 +61,8 @@ func Run(assets fs.FS, icons fs.ReadFileFS, build BuildInfo) error {
 	app.startHidden = autostart.IsLaunch(os.Args[1:])
 	return wails.Run(&options.App{
 		Title: "Codex Deck", Width: 1120, Height: 720, MinWidth: 860, MinHeight: 500,
+		Frameless:          runtime.GOOS != "darwin",
+		Mac:                &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
 		StartHidden:        app.startHidden,
 		ErrorFormatter:     msg.FormatError,
 		AssetServer:        &assetserver.Options{Assets: assets},

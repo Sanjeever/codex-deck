@@ -1,4 +1,9 @@
 {
+  "windowControls": "Window controls",
+  "minimize": "Minimize",
+  "maximize": "Maximize",
+  "restoreWindow": "Restore window",
+  "closeWindow": "Close window",
   "unknown": "Unknown",
   "sessions": "Sessions",
   "privacy": "Privacy",

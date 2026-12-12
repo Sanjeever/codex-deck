@@ -161,6 +161,7 @@ export interface ConsumeResult {
   refresh_error: string;
 }
 interface Backend {
+  TitlebarDoubleClick(): Promise<void>;
   PrepareSessionResume(id: string): Promise<SessionResumePlan>;
   ListSessions(query: SessionListQuery): Promise<SessionListPage>;
   CancelSessionRequest(scope: 'list' | 'detail' | 'find', requestID: number): Promise<void>;
@@ -217,6 +218,12 @@ interface Backend {
 declare global {
   interface Window {
     runtime?: {
+      Environment(): Promise<{ platform: string }>;
+      WindowMinimise(): void;
+      WindowToggleMaximise(): void;
+      WindowIsMaximised(): Promise<boolean>;
+      WindowIsFullscreen(): Promise<boolean>;
+      Quit(): void;
       EventsOnMultiple<T = State>(
         event: string,
         callback: (value: T) => void,

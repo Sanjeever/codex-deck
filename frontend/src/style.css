@@ -23,20 +23,62 @@ body {
 .app-shell {
   max-width: 1380px;
   margin: 0 auto;
-  padding: 24px 24px;
+  padding: 12px 24px 20px;
 }
 .deck-header {
+  --wails-draggable: drag;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 52px;
+  padding: 0 20px 0 24px;
+  background: var(--background);
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding-bottom: 20px;
+  gap: 20px;
+}
+.deck-header[data-platform='darwin'][data-fullscreen='false'] {
+  padding-left: 88px;
+}
+.deck-header:has(.window-controls) {
+  padding-right: 0;
+}
+.deck-tools,
+.deck-workspaces,
+.window-controls {
+  --wails-draggable: no-drag;
+  display: flex;
+  align-items: center;
+}
+.deck-tools {
+  margin-left: auto;
+  gap: 6px;
+}
+.window-controls {
+  align-self: flex-start;
+}
+.window-controls .button {
+  border-radius: 0;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+}
+.window-controls svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+}
+.window-controls .window-close[data-hovered] {
+  background: var(--danger);
+  color: var(--danger-foreground);
 }
 .deck-heading {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 24px;
 }
 .deck-workspaces {
@@ -45,7 +87,7 @@ body {
 }
 .table-scroll {
   overflow: auto;
-  max-height: calc(100dvh - 220px);
+  max-height: calc(100dvh - 144px);
   scrollbar-width: thin;
 }
 table {
@@ -85,6 +127,7 @@ th:nth-child(5) {
 }
 th:last-child {
   width: 15%;
+  text-align: right;
 }
 td:first-child {
   border-radius: 6px 0 0 6px;
@@ -248,32 +291,25 @@ td:last-child {
 .toast__description {
   overflow-wrap: anywhere;
 }
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
   .app-shell {
-    padding: 28px 20px;
+    padding: 12px 20px 16px;
   }
-  td,
-  th {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-}
-@media (max-width: 960px) {
   th:first-child {
     width: 28%;
   }
   th:nth-child(2) {
-    width: 8%;
+    width: 10%;
   }
   th:nth-child(3),
   th:nth-child(4) {
-    width: 18%;
+    width: 17%;
   }
   th:nth-child(5) {
-    width: 10%;
+    width: 12%;
   }
   th:last-child {
-    width: 18%;
+    width: 16%;
   }
   td,
   th {

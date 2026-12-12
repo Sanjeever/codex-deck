@@ -47,7 +47,7 @@
 .session-workspace {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  height: max(320px, calc(100dvh - 150px));
+  height: max(320px, calc(100dvh - 84px));
   background: var(--session-panel);
   border-radius: var(--session-radius);
   overflow: hidden;
@@ -567,7 +567,7 @@
 @media (max-width: 760px) {
   .session-workspace {
     display: flex;
-    height: max(360px, calc(100dvh - 145px));
+    height: max(360px, calc(100dvh - 84px));
   }
   .session-browser {
     width: 100%;

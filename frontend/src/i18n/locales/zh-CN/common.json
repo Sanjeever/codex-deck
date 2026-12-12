@@ -1,4 +1,9 @@
 {
+  "windowControls": "窗口控制",
+  "minimize": "最小化",
+  "maximize": "最大化",
+  "restoreWindow": "还原窗口",
+  "closeWindow": "关闭窗口",
   "unknown": "未知",
   "sessions": "会话",
   "privacy": "隐私",
