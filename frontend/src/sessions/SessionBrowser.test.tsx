@@ -127,6 +127,14 @@ it('只在展开文件后按事件和路径读取记录中的补丁', async () =
     revision: 'r1',
   });
   expect(screen.getByText('+ new').className).toBe('addition');
+  fireEvent.click(screen.getByRole('button', { name: '文件演进' }));
+  await flush();
+  api.ReadSessionText.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: /src\/index.ts · 第 1 轮/ }));
+  await flush();
+  expect(api.ReadSessionText).toHaveBeenCalledWith(
+    expect.objectContaining({ event_id: 'patch', change_path: 'src/index.ts' }),
+  );
 });
 
 it('对话 Markdown 保留格式和代码，禁用外部资源、导航和原始 HTML', () => {

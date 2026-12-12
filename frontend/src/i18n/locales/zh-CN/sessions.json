@@ -1,4 +1,6 @@
 {
+  "matrix": "文件演进",
+  "loaded": "已加载的事件",
   "map": "轮次地图",
   "changeCount": "{{count}} 次文件变更",
   "matchTurn": "搜索命中",

@@ -1,4 +1,6 @@
 {
+  "matrix": "File history by turn",
+  "loaded": "Loaded events only",
   "map": "Turn map",
   "changeCount": "{{count}} file changes",
   "matchTurn": "Search match",
