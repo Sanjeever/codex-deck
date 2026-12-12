@@ -3,8 +3,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { SessionEvent } from '../bridge/api';
 import type { DisplayPage } from './useSessionBrowser';
 import { TimelineEvent } from './TimelineEvent';
+import { TurnActivity } from './TurnActivity';
 
 type TimelineProps = {
+  conversation?: boolean;
   events: SessionEvent[];
   page: DisplayPage;
   sessionID: string;
@@ -44,12 +46,13 @@ function ToolGroup({
           <span className="session-error">{t('sessions:failed', { count: failures })}</span>
         )}
       </summary>
-      <div className="session-tool-group-content">{children}</div>
+      {open && <div className="session-tool-group-content">{children}</div>}
     </details>
   );
 }
 
 export function TimelineEvents({
+  conversation,
   events,
   page,
   sessionID,
@@ -77,9 +80,26 @@ export function TimelineEvents({
       safeText={safeText}
     />
   );
+  const turn = page.turns.find((turn) => turn.number === events[0]?.turn);
+  if (conversation && turn?.activities) {
+    const answer = events.findIndex((e) => e.phase === 'final_answer');
+    const split = answer < 0 ? events.length : answer;
+    return (
+      <>
+        {events.slice(0, split).map(renderEvent)}
+        <TurnActivity
+          key={sessionID + page.revision + turn.number}
+          page={page}
+          turn={turn}
+          safeText={safeText}
+        />
+        {events.slice(split).map(renderEvent)}
+      </>
+    );
+  }
   const needle = safeText(query.trim()).toLowerCase();
   return groups.map((group) =>
-    group[0].kind === 'tool' ? (
+    group[0].kind === 'tool' && group.length > 1 ? (
       <ToolGroup
         key={`${sessionID}-${page.revision}-${group[0].id}`}
         events={group}

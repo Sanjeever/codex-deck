@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { privateText } from '../accounts/accounts';
 import type { SessionEvent, SessionListPage, SessionReadPage, SessionSummary } from '../bridge/api';
 import { SessionBrowser } from './SessionBrowser';
+import MarkdownMessage from './MarkdownMessage';
 import { useSessionBrowser } from './useSessionBrowser';
 
 const summary = (id = 'one'): SessionSummary => ({
@@ -95,6 +96,50 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+});
+
+it('只在展开文件后按事件和路径读取记录中的补丁', async () => {
+  api.ReadSession.mockImplementation(async ({ filter }) =>
+    filter === 'changes'
+      ? detailPage('one', [
+          { ...event('patch', '', 'tool'), changes: [{ type: 'update', path: 'src/index.ts' }] },
+        ])
+      : detailPage(),
+  );
+  api.ReadSessionText.mockResolvedValue({ text: '- old\n+ new', next_offset: 0 });
+  render(<Harness />);
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: /请求 one/ }));
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: '变更' }));
+  await flush();
+  expect(screen.getByText('src/index.ts')).toBeTruthy();
+  expect(api.ReadSessionText).not.toHaveBeenCalled();
+  const details = document.querySelector<HTMLDetailsElement>('.session-changes details')!;
+  details.open = true;
+  fireEvent(details, new Event('toggle'));
+  await flush();
+  expect(api.ReadSessionText).toHaveBeenCalledWith({
+    id: 'one',
+    event_id: 'patch',
+    change_path: 'src/index.ts',
+    offset: 0,
+    revision: 'r1',
+  });
+  expect(screen.getByText('+ new').className).toBe('addition');
+});
+
+it('对话 Markdown 保留格式和代码，禁用外部资源、导航和原始 HTML', () => {
+  const { container } = render(
+    <MarkdownMessage
+      text={
+        '**标题** [跳转](javascript:alert) ![截图](https://example.org/test) <img src="file:///local">\n\n```ts\nconst a = 1\n```'
+      }
+    />,
+  );
+  expect(container.querySelector('strong')?.textContent).toBe('标题');
+  expect(container.querySelector('pre code')?.textContent).toContain('const a = 1');
+  expect(container.querySelector('a,img,[src],[href]')).toBeNull();
 });
 
 it('会话菜单复制真实恢复命令，复制本轮使用全文并沿用隐私规则', async () => {
@@ -591,7 +636,8 @@ it('默认只读对话，统计与查找按需展开，连续工具按组折叠'
   expect(screen.getByRole('textbox', { name: '查找当前会话' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '活动' }));
   await flush();
-  expect(container.querySelectorAll('.session-tool-group').length).toBe(2);
+  expect(container.querySelectorAll('.session-tool-group').length).toBe(1);
+  expect(screen.getByText('exec_command')).toBeTruthy();
   expect(screen.getByText('1 次失败')).toBeTruthy();
   expect(screen.queryByText('工具参数 t1')).toBeNull();
   expect(screen.queryByText('实际摘要')).toBeNull();

@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
 import { Copy } from 'lucide-react';
 import { IconButton } from '../app/IconButton';
@@ -7,6 +7,7 @@ import { backend, type SessionEvent } from '../bridge/api';
 import { copyToClipboard } from '../bridge/clipboard';
 import { Highlight, localTime } from './SessionText';
 import { errorText } from '../i18n';
+const MarkdownMessage = lazy(() => import('./MarkdownMessage'));
 
 export function TimelineEvent({
   event,
@@ -121,6 +122,12 @@ export function TimelineEvent({
       partial ? t('sessions:excerpt') : t('sessions:content'),
     );
   const tool = event.kind !== 'user' && event.kind !== 'assistant';
+  const display = safeText(fragment.text);
+  const plain = (
+    <pre className="session-message-text">
+      <Highlight text={display} query={safeText(query)} />
+    </pre>
+  );
   const text = (
     <>
       {!!fragment.text && (
@@ -132,7 +139,7 @@ export function TimelineEvent({
             </Button>
           ) : (
             <IconButton
-              label={t('sessions:copyContent')}
+              label={t(changePath ? 'sessions:copyPatch' : 'sessions:copyContent')}
               disabled={loading || copying}
               onClick={copyFragment}
             >
@@ -160,9 +167,25 @@ export function TimelineEvent({
           {t('sessions:startingAt', { position: fragment.start + 1 })}
         </p>
       )}
-      <pre className="session-message-text">
-        <Highlight text={safeText(fragment.text)} query={safeText(query)} />
-      </pre>
+      {changePath ? (
+        <pre className="session-message-text patch">
+          {display.split('\n').map((line, i) => (
+            <span
+              className={line.startsWith('+') ? 'addition' : line.startsWith('-') ? 'deletion' : ''}
+              key={i}
+            >
+              {line}
+              {'\n'}
+            </span>
+          ))}
+        </pre>
+      ) : !tool && !query && !partial && (/[\n`*_#]/.test(display) || display.includes('[')) ? (
+        <Suspense fallback={plain}>
+          <MarkdownMessage text={display} />
+        </Suspense>
+      ) : (
+        plain
+      )}
       {(fragment.next > 0 || fragment.start > 0) && (
         <div className="session-chunk-controls">
           <Button

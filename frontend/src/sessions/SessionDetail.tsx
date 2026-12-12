@@ -24,6 +24,7 @@ import { IconButton } from '../app/IconButton';
 import { backend, type SessionMatchPage, type SessionSummary } from '../bridge/api';
 import { groupBy, localDate, localTime, projectLabel, ReadIssues } from './SessionText';
 import { TimelineEvents } from './TimelineEvents';
+import { Changes } from './Changes';
 import { copyToClipboard } from '../bridge/clipboard';
 import { readConversation } from './conversation';
 import { nextSessionRequest, type SessionBrowserController } from './useSessionBrowser';
@@ -508,7 +509,7 @@ export function SessionDetail({
               )}
             </div>
           )}
-          <div className="session-timeline">
+          <div className="session-timeline" key={id + b.filter}>
             {copying && (
               <p role="status" className="session-loading">
                 <Spinner />
@@ -555,41 +556,46 @@ export function SessionDetail({
                 </h3>
               </div>
             )}
-            {[...turns].map(([number, events]) => (
-              <section
-                className="session-turn"
-                key={number}
-                aria-label={
-                  number ? t('sessions:numberedTurn', { number }) : t('sessions:beforeTurns')
-                }
-              >
-                <div className="session-turn-heading">
-                  <span>
-                    {number ? t('sessions:turnNumber', { number }) : t('sessions:beforeTurns')}
-                  </span>
-                  <time>{localTime(events[0]?.time)}</time>
-                  {number > 0 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={copying || b.detailLoading}
-                      onClick={() => void copy(number)}
-                    >
-                      {t('sessions:copyTurn')}
-                    </Button>
-                  )}
-                </div>
-                <TimelineEvents
-                  events={events}
-                  page={page!}
-                  sessionID={id}
-                  query={effectiveQuery}
-                  expanded={expanded}
-                  focusEventID={b.focusEventID}
-                  safeText={safeText}
-                />
-              </section>
-            ))}
+            {b.filter === 'changes' && page ? (
+              <Changes key={page.revision} page={page} safeText={safeText} jump={b.jumpTurn} />
+            ) : (
+              [...turns].map(([number, events]) => (
+                <section
+                  className="session-turn"
+                  key={number}
+                  aria-label={
+                    number ? t('sessions:numberedTurn', { number }) : t('sessions:beforeTurns')
+                  }
+                >
+                  <div className="session-turn-heading">
+                    <span>
+                      {number ? t('sessions:turnNumber', { number }) : t('sessions:beforeTurns')}
+                    </span>
+                    <time>{localTime(events[0]?.time)}</time>
+                    {number > 0 && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={copying || b.detailLoading}
+                        onClick={() => void copy(number)}
+                      >
+                        {t('sessions:copyTurn')}
+                      </Button>
+                    )}
+                  </div>
+                  <TimelineEvents
+                    conversation={b.filter === 'chat'}
+                    events={events}
+                    page={page!}
+                    sessionID={id}
+                    query={effectiveQuery}
+                    expanded={expanded}
+                    focusEventID={b.focusEventID}
+                    safeText={safeText}
+                  />
+                </section>
+              ))
+            )}
             {page?.next_cursor && (
               <Button
                 size="sm"
