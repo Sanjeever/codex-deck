@@ -13,6 +13,8 @@ import { DialogHost } from '../dialogs/DialogHost';
 import { AccountTable } from '../accounts/AccountTable';
 import { SessionBrowser } from '../sessions/SessionBrowser';
 import { useSessionBrowser } from '../sessions/useSessionBrowser';
+import { Insights } from '../insights/Insights';
+import { useInsights } from '../insights/useInsights';
 import { ErrorDetails } from './ErrorDetails';
 import { TitleBar } from './TitleBar';
 
@@ -56,13 +58,23 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [workspace, setWorkspace] = useState('accounts');
   const sessions = useSessionBrowser(workspace === 'sessions');
+  const insights = useInsights(workspace === 'insights');
+  const refreshWorkspace =
+    workspace === 'insights'
+      ? insights.refresh
+      : workspace === 'sessions'
+        ? sessions.refresh
+        : refresh;
   const privacy = state?.preferences.privacy ?? false;
   const safeText = (value: string) => privateText(value, privacy, state?.accounts ?? []);
-  useKeyboardShortcuts((!!state || workspace === 'sessions') && !busy && !dialog, {
-    refresh: workspace === 'sessions' ? sessions.refresh : refresh,
+  useKeyboardShortcuts((!!state || workspace !== 'accounts') && !busy && !dialog, {
+    refresh: refreshWorkspace,
     settings: openSettings,
     login: workspace === 'accounts' ? () => void login() : undefined,
-    search: workspace === 'sessions' ? sessions.focusSearch : () => searchRef.current?.focus(),
+    search:
+      workspace === 'sessions'
+        ? sessions.focusSearch
+        : () => (workspace === 'insights' ? insights.search : searchRef).current?.focus(),
     sessionSearch: workspace === 'sessions' ? sessions.focusSearch : undefined,
   });
 
@@ -88,6 +100,14 @@ export default function App() {
             >
               {t('common:sessions')}
             </Button>
+            <Button
+              size="sm"
+              variant={workspace === 'insights' ? 'secondary' : 'ghost'}
+              aria-pressed={workspace === 'insights'}
+              onClick={() => setWorkspace('insights')}
+            >
+              {t('insights:title')}
+            </Button>
           </nav>
         </div>
         <div className="deck-tools">
@@ -104,16 +124,25 @@ export default function App() {
             aria-keyshortcuts="Control+r Meta+r"
             tooltip={t('common:refreshShortcut')}
             label={
-              workspace === 'sessions'
-                ? t('common:refreshSessions')
-                : state?.auto_refreshing
-                  ? t('common:autoRefreshing')
-                  : t('common:refresh')
+              workspace === 'insights'
+                ? t('insights:refresh')
+                : workspace === 'sessions'
+                  ? t('common:refreshSessions')
+                  : state?.auto_refreshing
+                    ? t('common:autoRefreshing')
+                    : t('common:refresh')
             }
-            disabled={workspace === 'sessions' ? sessions.listLoading : !!busy || !state}
-            onClick={workspace === 'sessions' ? sessions.refresh : refresh}
+            disabled={
+              workspace === 'insights'
+                ? insights.loading
+                : workspace === 'sessions'
+                  ? sessions.listLoading
+                  : !!busy || !state
+            }
+            onClick={refreshWorkspace}
           >
-            {workspace === 'accounts' && state?.auto_refreshing ? (
+            {(workspace === 'accounts' && state?.auto_refreshing) ||
+            (workspace === 'insights' && insights.loading) ? (
               <Spinner />
             ) : (
               <RefreshCw size={16} />
@@ -212,6 +241,18 @@ export default function App() {
               onAction={menu}
               onAdd={() => void login()}
               onImport={importAuth}
+            />
+          </div>
+        )}
+        {(workspace === 'insights' || insights.report) && (
+          <div hidden={workspace !== 'insights'}>
+            <Insights
+              controller={insights}
+              safeText={safeText}
+              open={(session) => {
+                sessions.select(session);
+                setWorkspace('sessions');
+              }}
             />
           </div>
         )}

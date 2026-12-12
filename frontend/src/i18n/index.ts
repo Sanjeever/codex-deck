@@ -6,12 +6,14 @@ import enAccounts from './locales/en/accounts.json';
 import enBackup from './locales/en/backup.json';
 import enCommon from './locales/en/common.json';
 import enSessions from './locales/en/sessions.json';
+import enInsights from './locales/en/insights.json';
 import enSettings from './locales/en/settings.json';
 import enUpdate from './locales/en/update.json';
 import zhAccounts from './locales/zh-CN/accounts.json';
 import zhBackup from './locales/zh-CN/backup.json';
 import zhCommon from './locales/zh-CN/common.json';
 import zhSessions from './locales/zh-CN/sessions.json';
+import zhInsights from './locales/zh-CN/insights.json';
 import zhSettings from './locales/zh-CN/settings.json';
 import zhUpdate from './locales/zh-CN/update.json';
 
@@ -22,6 +24,7 @@ const resources = {
     backup: enBackup,
     common: enCommon,
     sessions: enSessions,
+    insights: enInsights,
     settings: enSettings,
     update: enUpdate,
   },
@@ -31,6 +34,7 @@ const resources = {
     backup: zhBackup,
     common: zhCommon,
     sessions: zhSessions,
+    insights: zhInsights,
     settings: zhSettings,
     update: zhUpdate,
   },

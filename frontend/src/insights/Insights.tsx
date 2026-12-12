@@ -1,0 +1,326 @@
+import { useMemo, useState } from 'react';
+import { RotateCcw, ArrowUpRight } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { IconButton } from '../app/IconButton';
+import { Spinner } from '../components/ui/spinner';
+import type { SessionSummary } from '../bridge/api';
+import { t } from '../i18n';
+import { ReadIssues, localDate, projectLabel } from '../sessions/SessionText';
+import type { useInsights } from './useInsights';
+import { defaults, dates, analyze, type Metric, type Filters } from './metrics';
+import { Daily, Heatmap, Ranking, number } from './Charts';
+import './insights.css';
+
+export function Insights({
+  controller: c,
+  safeText,
+  open,
+}: {
+  controller: ReturnType<typeof useInsights>;
+  safeText: (text: string) => string;
+  open: (session: SessionSummary) => void;
+}) {
+  const [filters, setFilters] = useState(defaults);
+  const [metric, setMetric] = useState<Metric>('requests');
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(40);
+  const data = c.report?.sessions;
+  const options = useMemo(() => {
+    const projects = new Set<string>(),
+      models = new Set<string>(),
+      years = new Set<string>([String(new Date().getFullYear())]);
+    let undated = 0;
+    for (const row of data ?? []) {
+      undated += row.undated ?? 0;
+      if (row.session.project) projects.add(row.session.project);
+      for (const hour of row.hours) {
+        if (hour.model) models.add(hour.model);
+        years.add(hour.time.slice(0, 4));
+      }
+    }
+    return {
+      undated,
+      projects: [...projects].sort(),
+      models: [...models].sort(),
+      years: [...years].sort().reverse(),
+    };
+  }, [data]);
+  const today = localDate(new Date().toISOString());
+  const days = useMemo(
+    () => dates(filters.range, new Date(today + 'T12:00:00')),
+    [filters.range, today],
+  );
+  const result = useMemo(
+    () => analyze(data ?? [], days, filters, metric),
+    [data, days, filters, metric],
+  );
+  function change(patch: Partial<Filters>) {
+    setLimit(40);
+    setFilters({ ...filters, day: '', hour: '', tool: '', length: '', ...patch });
+  }
+  const project = (key: string) => safeText(projectLabel(key, options.projects));
+  const model = (key: string) => safeText(key || t('common:unknown'));
+  const title = (session: SessionSummary) =>
+    safeText(
+      session.title ||
+        (session.subagent
+          ? t('sessions:sub') + ' · ' + (session.codex_id || session.id).slice(-8)
+          : t('sessions:missingRequest')),
+    );
+  const needle = query.toLocaleLowerCase().trim();
+  const rows = result.rows.filter(
+    ({ session }) =>
+      !needle ||
+      (title(session) + ' ' + project(session.project)).toLocaleLowerCase().includes(needle),
+  );
+  const annual = days.length > 90;
+  const longest = annual
+    ? rows.reduce<(typeof rows)[number] | undefined>(
+        (best, row) => (row.requests > (best?.requests ?? 0) ? row : best),
+        undefined,
+      )
+    : null;
+  const selectDay = (day: string) => change({ day });
+  const tools = (tool: string) => {
+    setMetric('tools');
+    change({ tool });
+  };
+  const empty = metric === 'tokens' ? t('insights:unknownTokens') : t('insights:empty');
+  return (
+    <section className="insights" aria-label={t('insights:title')} aria-busy={c.loading}>
+      {c.error && (
+        <p className="text-destructive" role="alert">
+          {safeText(c.error)}{' '}
+          <Button variant="ghost" size="sm" onClick={c.refresh}>
+            {t('sessions:retryFind')}
+          </Button>
+        </p>
+      )}
+      {c.loading && !data && (
+        <div role="status" className="empty-state gap-2">
+          <Spinner />
+          {t('sessions:loading')}
+        </div>
+      )}
+      {c.report && (
+        <>
+          <ReadIssues issues={c.report.issues} safeText={safeText} />
+          {!!options.undated && (
+            <p className="text-xs mb-2">{t('insights:undated', { count: options.undated })}</p>
+          )}
+          {!data?.length ? (
+            <div className="empty-state">
+              {t(c.report.missing ? 'sessions:missing' : 'sessions:empty')}
+            </div>
+          ) : (
+            <>
+              <div className="insight-filters">
+                <select
+                  aria-label={t('sessions:byProject')}
+                  value={options.projects.indexOf(filters.project) + 1}
+                  onChange={(e) =>
+                    change({ project: options.projects[e.target.selectedIndex - 1] ?? '' })
+                  }
+                >
+                  <option value={0}>{t('sessions:allProjects')}</option>
+                  {options.projects.map((key, i) => (
+                    <option key={key} value={i + 1}>
+                      {project(key)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t('sessions:models')}
+                  value={options.models.indexOf(filters.model) + 1}
+                  onChange={(e) =>
+                    change({ model: options.models[e.target.selectedIndex - 1] ?? '' })
+                  }
+                >
+                  <option value={0}>{t('sessions:allModels')}</option>
+                  {options.models.map((key, i) => (
+                    <option value={i + 1} key={key}>
+                      {model(key)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t('sessions:agents')}
+                  value={filters.source}
+                  onChange={(e) => change({ source: e.target.value })}
+                >
+                  {(['main', 'sub', 'includeAgents'] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {t(`sessions:${k}`)}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex-1" />
+                <IconButton
+                  label={t('insights:reset')}
+                  onClick={() => {
+                    setQuery('');
+                    change(defaults);
+                    setMetric('requests');
+                  }}
+                >
+                  <RotateCcw />
+                </IconButton>
+                <select
+                  aria-label={t('insights:range')}
+                  value={filters.range}
+                  onChange={(e) => change({ range: e.target.value })}
+                >
+                  {[7, 30, 90].map((n) => (
+                    <option key={n} value={n}>
+                      {t('insights:days', { count: n })}
+                    </option>
+                  ))}
+                  {options.years.map((year) => (
+                    <option key={year} value={year}>
+                      {t('insights:year', { year })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="insight-layout">
+                <div className="insight-plots">
+                  <section className="insight-trend">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <strong className="text-2xl tracking-tight font-semibold">
+                          {result.active ? number(result.total) : '—'}
+                        </strong>
+                        <p>{t('insights:active', { count: result.active })}</p>
+                      </div>
+                      <div className="flex gap-1">
+                        {(['requests', 'tokens', 'tools'] as const).map((m) => (
+                          <Button
+                            key={m}
+                            size="sm"
+                            aria-pressed={m === metric}
+                            variant={metric === m ? 'secondary' : 'ghost'}
+                            onClick={() => {
+                              setMetric(m);
+                              change({});
+                            }}
+                          >
+                            {t(`insights:${m}`)}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                    {metric === 'tokens' && <p>{t('insights:partial')}</p>}
+                    {result.daily.size ? (
+                      annual ? (
+                        <Heatmap
+                          days={days}
+                          counts={result.daily}
+                          selected={filters.day}
+                          select={selectDay}
+                        />
+                      ) : (
+                        <Daily
+                          days={days}
+                          counts={result.daily}
+                          selected={filters.day}
+                          select={selectDay}
+                        />
+                      )
+                    ) : (
+                      <div className="py-14 text-center text-muted-foreground">{empty}</div>
+                    )}
+                    {longest && (
+                      <button
+                        className="flex items-center gap-2 w-full mt-4 text-xs"
+                        onClick={() => open(longest.session)}
+                      >
+                        <span className="text-muted-foreground">{t('insights:longest')}</span>
+                        <span className="truncate flex-1 text-left">{title(longest.session)}</span>
+                        {number(longest.requests)}
+                        <ArrowUpRight size={14} />
+                      </button>
+                    )}
+                  </section>
+                  <Ranking
+                    title={t('insights:projects')}
+                    counts={result.projects}
+                    selected={filters.project}
+                    select={(project) => change({ project })}
+                    label={project}
+                  />
+                  <Ranking
+                    title={t('insights:models')}
+                    counts={result.models}
+                    selected={filters.model}
+                    select={(model) => change({ model })}
+                    label={model}
+                  />
+                  <Heatmap
+                    counts={result.hours}
+                    selected={filters.hour}
+                    select={(hour) => change({ hour })}
+                  />
+                  <Ranking
+                    title={t('insights:distribution')}
+                    counts={result.tools}
+                    selected={filters.tool}
+                    select={tools}
+                    label={safeText}
+                  />
+                  <Ranking
+                    title={t('insights:length')}
+                    counts={result.lengths}
+                    selected={filters.length}
+                    select={(length) => setFilters({ ...filters, length })}
+                    label={(k) => k}
+                    ordered
+                  />
+                </div>
+                <aside className="insight-sessions">
+                  <div className="p-4 pb-2">
+                    <Input
+                      ref={c.search}
+                      value={query}
+                      onChange={(e) => {
+                        setLimit(40);
+                        setQuery(e.target.value);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setQuery('');
+                      }}
+                      placeholder={t('insights:search')}
+                      aria-label={t('insights:search')}
+                    />
+                    <h3 className="mt-4">{t('insights:results', { count: rows.length })}</h3>
+                  </div>
+                  <div className="overflow-y-auto px-2 pb-2">
+                    {rows.slice(0, limit).map(({ session, value }) => (
+                      <button
+                        key={session.id}
+                        className="insight-result"
+                        onClick={() => open(session)}
+                      >
+                        <span className="truncate text-[13px] font-medium">{title(session)}</span>
+                        <span className="text-xs">{number(value)}</span>
+                        <span className="truncate text-muted-foreground text-xs">
+                          {project(session.project)} · {localDate(session.updated_at)}
+                        </span>
+                      </button>
+                    ))}
+                    {rows.length > limit && (
+                      <Button size="sm" variant="ghost" onClick={() => setLimit(limit + 40)}>
+                        {t('sessions:moreSessions')}
+                      </Button>
+                    )}
+                    {!rows.length && <p className="px-2">{t('sessions:noResults')}</p>}
+                  </div>
+                </aside>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
