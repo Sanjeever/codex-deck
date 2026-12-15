@@ -149,11 +149,17 @@
 .insight-rank:hover {
   background: var(--accent);
 }
+.insight-page:has(> .insight-rank) {
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 1fr) auto;
+  column-gap: 10px;
+}
+.insight-page > .insight-rank {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
 .insight-rank {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(40px, 1fr) auto;
   width: 100%;
-  gap: 10px;
   align-items: center;
   text-align: left;
   font-size: 12px;
@@ -271,8 +277,8 @@
   .insight-metrics p {
     font-size: 11px;
   }
-  .insight-rank {
-    gap: 6px;
+  .insight-page:has(> .insight-rank) {
+    column-gap: 6px;
   }
   .insight-lengths .insight-rank {
     padding-inline: 2px;
