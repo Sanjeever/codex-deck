@@ -19,6 +19,7 @@ import { Spinner } from '../components/ui/spinner';
 import { Switch } from '../components/ui/switch';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { backend, type BackupFile, type State } from '../bridge/api';
+import { openExternalLink } from '../bridge/browser';
 import { dateTime, lowQuotaThreshold } from '../accounts/accounts';
 import { notify } from '../notifications/Notifications';
 import { Field } from './DialogFrame';
@@ -26,6 +27,8 @@ import type { RunOperation } from '../app/useDeckController';
 import { ProxySettings } from './ProxySettings';
 import { CLIProxySettings } from './CLIProxySettings';
 import { useSettingsDraft, type SettingsTab } from './useSettingsDraft';
+
+const projectURL = 'https://github.com/Sanjeever/codex-deck';
 
 interface SettingsDialogProps {
   initialTab?: SettingsTab;
@@ -366,6 +369,18 @@ export function SettingsDialog({
                     <p className="text-base font-medium">
                       Codex Deck v{state.build_info.version}
                       {state.build_info.development && t('settings:development')}
+                    </p>
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      <span className="text-muted-foreground">{t('settings:projectURL')}</span>
+                      <a
+                        href={projectURL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-4"
+                        onClick={openExternalLink}
+                      >
+                        {projectURL}
+                      </a>
                     </p>
                     {state.build_info.commit && (
                       <details>

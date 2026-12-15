@@ -56,6 +56,7 @@
   "saveBeforeBackup": "请先保存网络与备份设置。",
   "backUpNow": "立即备份",
   "development": " · 开发版",
+  "projectURL": "项目地址",
   "buildInfo": "构建信息",
   "commitCopied": "提交号已复制",
   "commit": "提交",

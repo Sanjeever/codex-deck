@@ -1,17 +1,12 @@
 import { t } from '../i18n';
-import { lazy, Suspense, type MouseEvent } from 'react';
+import { lazy, Suspense } from 'react';
 import { Button } from '../components/ui/button';
 import { backend } from '../bridge/api';
+import { openExternalLink } from '../bridge/browser';
 import { DialogFrame } from './DialogFrame';
 import type { DialogProps } from './DialogHost';
 
 const Markdown = lazy(() => import('react-markdown'));
-
-function openExternalLink(event: MouseEvent<HTMLAnchorElement>) {
-  event.preventDefault();
-  const url = event.currentTarget.getAttribute('href');
-  if (url) window.runtime!.BrowserOpenURL(url);
-}
 
 export function UpdateDialog({ state, busy, run, onClose }: DialogProps) {
   const update = state.update;

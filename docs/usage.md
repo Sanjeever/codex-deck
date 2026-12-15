@@ -198,7 +198,7 @@ Dialogs and busy operations suspend these shortcuts. Typing in a field cannot tr
 
 ## App updates
 
-In **Settings → About**, inspect the version, copy the build commit, check manually or change automatic checks. Save to apply the preference. Manual checks and installation use the saved proxy. Save network changes first and resolve other drafts before confirming installation. Release builds periodically check for stable releases from this project. Development builds skip automatic checks and cannot install updates. See [scheduling](../internal/app/app.go) and [build flags](../assets.go).
+In **Settings → About**, inspect the version, open the GitHub repository via **Project URL**, copy the build commit, check manually or change automatic checks. Save to apply the preference. Manual checks and installation use the saved proxy. Save network changes first and resolve other drafts before confirming installation. Release builds periodically check for stable releases from this project. Development builds skip automatic checks and cannot install updates. See [scheduling](../internal/app/app.go) and [build flags](../assets.go).
 
 An update marks the settings gear without opening a dialog or bringing a hidden window forward. Open settings, select the new version under **About** and review the notes. The dialog renders headings, lists and links from the target GitHub Release, with scrolling for long notes and a message for missing notes.
 

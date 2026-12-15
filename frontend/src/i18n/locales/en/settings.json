@@ -56,6 +56,7 @@
   "saveBeforeBackup": "Save network and backup settings first.",
   "backUpNow": "Back up now",
   "development": " · Development",
+  "projectURL": "Project URL",
   "buildInfo": "Build information",
   "commitCopied": "Commit ID copied",
   "commit": "Commit",

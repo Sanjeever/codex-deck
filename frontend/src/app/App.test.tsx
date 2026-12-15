@@ -128,6 +128,8 @@ it('发现新版本不自动弹窗，设置入口可查看更新并主动打开�
   const state = createState({ build_info: { version: '1.0.0', commit: '', development: false } });
   state.update = { ...state.update, version: '2.0.0', notes: '更新说明' };
   const install = vi.fn();
+  const openURL = vi.fn();
+  vi.stubGlobal('runtime', { BrowserOpenURL: openURL, EventsOnMultiple: vi.fn() });
   stubBackend({
     SetAutomaticPaused: vi.fn(async () => {}),
     GetState: vi.fn(async () => state),
@@ -146,6 +148,9 @@ it('发现新版本不自动弹窗，设置入口可查看更新并主动打开�
       fireEvent.click(screen.getByRole('button', { name: '设置' }));
     });
     expect(screen.getByRole('tab', { name: '关于' }).getAttribute('aria-selected')).toBe('true');
+    const projectURL = 'https://github.com/Sanjeever/codex-deck';
+    expect(fireEvent.click(screen.getByRole('link', { name: projectURL }))).toBe(false);
+    expect(openURL).toHaveBeenCalledExactlyOnceWith(projectURL);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '新版本 v2.0.0' }));
     });
