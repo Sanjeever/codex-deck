@@ -10,6 +10,6 @@
     "darwin/*": "sh ../../scripts/darwin-icon.sh ${bin}"
   },
   "info": {
-    "productVersion": "1.5.1"
+    "productVersion": "1.5.2"
   }
 }
